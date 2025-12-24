@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import User
+from .models import User, AuthenticationCode
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 
@@ -21,3 +21,12 @@ class UserAdmin(DjangoUserAdmin):
     ordering = ("phone",)
     readonly_fields = ("invite_code",)
     filter_horizontal = ("group", "user_permissions")
+
+
+@admin.register(AuthenticationCode)
+class AuthenticationCodeAdmin(admin.ModelAdmin):
+    """
+    Административные настройки для подтверждения номера телефона.
+    """
+    list_display = ("phone", "code", "created_at", "used_at")
+    search_fields = ("phone", "code")
