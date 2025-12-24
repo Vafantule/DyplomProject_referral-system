@@ -42,3 +42,13 @@ class VerifyCodeView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class ProfileView(APIView):
+    """
+    Контроллер получения данных профиля текущего пользователя.
+    """
+    def get(self, request: Request) -> Response:
+        data: dict = ProfileSerializer(request.user).data
+        return Response(data, status=status.HTTP_200_OK)
+
