@@ -4,8 +4,9 @@ from rest_framework import permissions, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RequestCodeSerializer
+from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer
 
 
 class RequestCodeView(APIView):
@@ -19,3 +20,25 @@ class RequestCodeView(APIView):
         serializer.is_valid(raise_exception=True)
         payload: dict = serializer.save()
         return Response(payload, status=status.HTTP_200_OK)
+
+
+class VerifyCodeView(APIView):
+    """
+    Контроллер проверки кода авторизации и выдачи JWT-токена.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request: Request) -> Response:
+        serializer: VerifyCodeSerializer = VerifyCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        refresh: RefreshToken = RefreshToken.for_user(user)
+        profile_data: dict = ProfileSerializer(user).data
+        return Response(
+            {
+                "refresh": str(refresh),
+                "access": str(refresh.access_token),
+                "user": profile_data,
+            },
+            status=status.HTTP_200_OK,
+        )
