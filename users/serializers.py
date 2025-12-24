@@ -46,3 +46,31 @@ class VerifyCodeSerializer(serializers.Serializer):
         Возвращает аутентифицированного пользователя.
         """
         return validated_data["user"]
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    """
+    Сериализатор для ответа с данными профиля пользователя.
+    """
+    activated_invite_code: serializers.SerializerMethodField = serializers.SerializerMethodField()
+    referrals: serializers.SerializerMethodField = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["phone", "invite_code", "activated_invite_code", "referrals"]
+
+    def get_activated_invite_code(self, custom_object: User) -> str | None:
+        """
+        Возврат активированного кода приглашения, если он присутствует.
+        """
+        if custom_object.activated_invite is None:
+            return None
+        return custom_object.activated_invite.invite_code
+
+
+    def get_referrals(self, custom_object: User) -> list[str]:
+        """
+        Возвращает список телефонов пользователей,
+        которые активировали пригласительный код текущего пользователя.
+        """
+        return list(custom_object.referrals.order_by("phone").values_list("phone", flat=True))
