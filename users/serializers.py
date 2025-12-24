@@ -3,7 +3,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from .models import User
-from .services import request_auth_code, verify_authentication_code
+from .services import request_auth_code, verify_authentication_code, activate_invite_code
 
 
 class RequestCodeSerializer(serializers.Serializer):
@@ -74,3 +74,21 @@ class ProfileSerializer(serializers.ModelSerializer):
         которые активировали пригласительный код текущего пользователя.
         """
         return list(custom_object.referrals.order_by("phone").values_list("phone", flat=True))
+
+
+class ActivateInviteSerializer(serializers.Serializer):
+    """
+    Сериализатор для активации чужого пригласительного кода.
+    """
+    invite_code: serializers.CharField = serializers.CharField(max_length=6)
+
+    def validate(self, attributes: dict) -> dict:
+        """
+        Проверка и активация кода приглашения для текущего пользователя.
+        """
+        user: User = self.context["request"].user
+        try:
+            activate_invite_code(user=user, invite_code=attributes["invite_code"])
+        except ValueError as error:
+            raise serializers.ValidationError(str(error))
+        return attributes
