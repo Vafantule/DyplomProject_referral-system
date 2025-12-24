@@ -1,11 +1,36 @@
 from __future__ import annotations
 
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
 
-class User(AbstractUser):
+class UserManager(BaseUserManager):
+    """
+    Менеджер пользователей для аутентификации по телефону.
+    """
+    def create_user(self, phone: str, **extra_fields: object) -> "User":
+        """
+        Создает и сохраняет пользователя с указанным номером телефона.
+        """
+        if not phone:
+            raise ValueError("Номер телефона должен быть указан.")
+        user: "User" = self.model(phone=phone, **extra_fields)
+        user.set_unusable_password()
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, phone: str, **extra_fields: object) -> "User":
+        """
+        Создает и сохраняет суперпользователя с указанным номером телефона.
+        """
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_active", True)
+        return self.create_user(phone=phone, **extra_fields)
+
+
+class User(AbstractUser, PermissionsMixin):
     """
     Модель пользователя, использующая телефон в качестве уникального идентификатора.
     """
@@ -22,6 +47,8 @@ class User(AbstractUser):
     is_staff: models.BooleanField = models.BooleanField(default=False, verbose_name = "Администрирование")
     is_active: models.BooleanField = models.BooleanField(default=True, verbose_name = "Активный")
     date_joined: models.DateTimeField = models.DateTimeField(default=timezone.now, verbose_name = "Дата регистрации")
+
+    object: UserManager = UserManager()
 
     USERNAME_FIELD: str = "phone"
     REQUIRED_FIELDS: list[str] = []
