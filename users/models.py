@@ -15,7 +15,7 @@ class UserManager(BaseUserManager):
         """
         if not phone:
             raise ValueError("Номер телефона должен быть указан.")
-        user: "User" = self.model(phone=phone, **extra_fields)
+        user: User = self.model(phone=phone, **extra_fields)
         user.set_unusable_password()
         user.save(using=self._db)
         return user
