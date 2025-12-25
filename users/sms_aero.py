@@ -90,3 +90,14 @@ class SmsAeroClient:
         if not isinstance(first_element, dict) or "id" not in first_element:
             raise SmsAeroError(f"Неожиданный элемент send_sms: {first_element}")
         return int(first_element["id"])
+
+    def sms_status(self, message_id: int) -> dict[str, Any]:
+        """
+        Получение статуса SMS через /sms/status и
+        возврат словаря данных в ответ.
+        """
+        response: SmsAeroResponse = self._request(method="GET", path="/sms/status", parameters={"id": message_id})
+
+        if not  isinstance(response.data, dict):
+            raise SmsAeroError(f"Неожиданные данные для sms_status: {response.data}")
+        return response.data
