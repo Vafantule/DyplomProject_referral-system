@@ -68,3 +68,25 @@ class SmsAeroClient:
         if not response.ok or not success:
             raise SmsAeroError(f"Ошибка Sms Aero: http={response.status_code}, message={message}, data={data}")
         return SmsAeroResponse(success=success, data=data, message=message, raw_json=payload)
+
+    def auth_check(self) -> SmsAeroResponse:
+        """
+        Проверка авторизации, используя конечную точку /auth.
+        """
+        return self._request(method="GET", path="/auth", parameters=None)
+
+    def send_sms(self, number: str, text: str) -> int:
+        """
+        Отправка одного SMS-сообщения через /sms/send и
+        получение идентификатора сообщения от провайдера.
+        """
+        parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sigh}
+        response: SmsAeroResponse = self._request(method="GET", path="/sms/send", parameters=parameters)
+
+        if not isinstance(response.data, list) or not response.data:
+            raise SmsAeroError(f"Неожиданные данные для send_sms: {response.data}")
+
+        first_element: Any = response.data[0]
+        if not isinstance(first_element, dict) or "id" not in first_element:
+            raise SmsAeroError(f"Неожиданный элемент send_sms: {first_element}")
+        return int(first_element["id"])
