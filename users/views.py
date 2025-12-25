@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer
+from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer, ActivateInviteSerializer
 
 
 class RequestCodeView(APIView):
@@ -52,3 +52,13 @@ class ProfileView(APIView):
         data: dict = ProfileSerializer(request.user).data
         return Response(data, status=status.HTTP_200_OK)
 
+
+class ActivateInviteView(APIView):
+    """
+    Контроллер активации одного пригласительного кода для текущего пользователя.
+    """
+    def post(self, request: Request) -> Response:
+        serializer: ActivateInviteSerializer = ActivateInviteSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        data: dict = ProfileSerializer(request.user).data
+        return Response(data, status=status.HTTP_200_OK)
