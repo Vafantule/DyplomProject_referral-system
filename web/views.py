@@ -51,3 +51,46 @@ class VerifyCodePageView(View):
         request.session["access"] = response.data["access"]
         request.session["refresh"] = response.data["refresh"]
         return redirect("ui-profile")
+
+
+class ProfilePageView(View):
+    """
+    Контроллер страницы пользовательского интерфейса
+    для просмотра профиля и активации пригласительного кода.
+    """
+    def get(self, request: HttpRequest) -> HttpResponse:
+        access: str | None = request.session.get("access")
+        if not access:
+            return redirect("ui-request-code")
+        client: APIClient = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = client.get("/api/profile/")
+        return render(
+            request,
+            "profile.html",
+            {"profile": getattr(response, "data", None)}
+        )
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        access: str | None = request.session.get("access")
+        if not access:
+            return redirect("ui-request-code")
+        invite_code: str = request.POST.get("invite_code", "")
+        client: APIClient = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = client.post(
+            "/api/profile/activate-invite/",
+            {"invite_code": invite_code},
+            format="json"
+        )
+        if response.status_code != 200:
+            profile_response = client.get("/api/profile/")
+            return render(
+                request,
+                "profile.html",
+                {
+                    "profile": getattr(profile_response, "data", None),
+                    "error": getattr(response, "data", None),
+                }
+            )
+        return render(request, "profile.html", {"profile": getattr(response, "data", None)})
