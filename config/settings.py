@@ -15,7 +15,7 @@ load_dotenv(BASE_DIR / ".env", override=True)
 SECRET_KEY: str = os.getenv("SECRET_KEY", "insecure-dev-key")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-EBUG: bool = os.getenv("DEBUG", False) == True
+DEBUG: bool = os.getenv("DEBUG", False) == True
 
 ALLOWED_HOSTS: list[str] = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -30,8 +30,8 @@ INSTALLED_APPS: list[str] = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    # "users",
-    # "web",
+    "users",
+    "web",
 ]
 
 MIDDLEWARE: list[str] = [
@@ -78,7 +78,6 @@ DATABASES: dict[str, dict[str, str]] = {
 # Password validation
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
 
-
 # Internationalization
 LANGUAGE_CODE = "en-us"
 
@@ -87,7 +86,6 @@ TIME_ZONE = "Asia/Yekaterinburg"
 USE_I18N = True
 
 USE_TZ = True
-
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL: str = "/static/"
@@ -100,7 +98,7 @@ MEDIA_ROOT: str = os.path.join(BASE_DIR, "media")
 # Default primary key field type
 DEFAULT_AUTO_FIELD: str = "django.db.models.BigAutoField"
 
-# AUTH_USER_MODEL: str = "users.User"
+AUTH_USER_MODEL: str = "users.User"
 
 # Настройки DRF
 REST_FRAMEWORK: dict[str, object] = {
