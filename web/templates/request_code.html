@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+  <p class="text-muted">Введите номер телефона.</p>
+  <form method="post" class="needs-validation" novalidate>
+    {% csrf_token %}
+    <div class="mb-3">
+      <label for="phone" class="form-label">Номер телефона</label> 
+      <input id="phone" name="phone" class="form-control" placeholder="+79000000000" required>
+      <div class="invalid-feedback">Укажите номер телефона.</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Запросить код</button>
+  </form> 
+  <script>
+    (() => {
+      "use strict";
+      const forms = document.querySelectorAll(".needs-validation");
+      Array.from(forms).forEach(form => {
+        form.addEventListener("submit", event => {
+          if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          form.classList.add("was-validated");
+        }, false);
+      });
+    })();
+  </script>
+{% endblock %}
