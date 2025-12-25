@@ -1,11 +1,12 @@
 from django.urls import path
 
 from .apps import WebConfig
-from .views import RequestCodePageView, VerifyCodePageView
+from .views import RequestCodePageView, VerifyCodePageView, ProfilePageView
 
 app_name = WebConfig.name
 
 urlpatterns = [
     path("", RequestCodePageView.as_view(), name="ui-request-code"),
-    path("verify/", VerifyCodePageView.as_view(), name="ui-verify-code"),
+    path("profile/user/verify/", VerifyCodePageView.as_view(), name="ui-verify-code"),
+    path("profile/user/", ProfilePageView.as_view(), name="ui-profile"),
 ]
