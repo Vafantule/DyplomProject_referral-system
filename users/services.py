@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 import string
 import time
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import User, AuthenticationCode
+from .sms_aero import SmsAeroClient, SmsAeroError
 
 
 @dataclass(frozen=True)
@@ -19,13 +21,44 @@ class RequestCodeResult:
     """
     phone: str
     code: str
+    normalized_phone: str
+
+class PhoneFormatError(ValueError):
+    """
+    Ошибка формата номера телефона недействительного для отправки SMS.
+    """
+
+class SmsProviderUnavailableError(RuntimeError):
+    """
+    Ошибка, если поставщик услуг SMS недоступен или возвращает ошибку.
+    """
 
 
-def _sleep_imitate_sms_sending() -> None:
+def normalize_phone_for_smsaero(phone: str) -> str:
     """
-    Имитация задержки отправки внешнего SMS-сообщения — 1-2 секунды.
+    Приведение номера телефона в стандартный формат,
+    состоящий только из цифр,
+    используемый SMS Aero (например, 79990000000).
     """
-    time.sleep(random.uniform(1.0, 2.0))
+    cleaned: str = re.sub(r"[^\d+]", "", phone)
+    cleaned = cleaned.lstrip("+")
+    return cleaned
+
+
+def validate_phone_for_smsaero(phone:str) -> str:
+    """
+    Проверка номера телефона и возврат нормализованного номера, подходящего для SMS Aero.
+    """
+    normalized: str = normalize_phone_for_smsaero(phone)
+    if not normalized.isdigit():
+        raise PhoneFormatError("Телефон должен содержать только цифры после нормализации.")
+    if len(normalized) < 10 or len(normalized) > 15:
+        raise PhoneFormatError("Длина телефонного номера должна составлять от 10 до 15 цифр.")
+    if normalized.startswith("8") and len(normalized) == 11:
+        normalized = "7" + normalized[1:]
+    if normalized.startswith("7") and len(normalized) != 11:
+        raise PhoneFormatError("Российские телефонные номера должны состоять из 11 цифр и начинаться с цифры 7.")
+    return normalized
 
 
 def generate_4_digit_code() -> str:
@@ -43,15 +76,34 @@ def generate_invite_code() -> str:
     return "".join(random.choice(alphabet) for _ in range(6))
 
 
+def _send_auth_code_via_smsaero_strict(phone: str, code: str) -> int:
+    """
+    Отправка кода авторизации строго через SMS Aero:
+    вызывание ошибки PhoneFormatError или SmsProviderUnavailableError.
+    """
+    if not settings.SMSAERO_USE_REAL_SENDING:
+        raise SmsProviderUnavailableError("Отправка SMS-сообщений отключена "
+                                          "(SMSAERO_USE_REAL_SENDING=0 or False) в строгом режиме.")
+    normalized: str = validate_phone_for_smsaero(phone)
+    client: SmsAeroClient = SmsAeroClient()
+    text: str = f"Ваш код авторизации: {code}"
+
+    try:
+        message_id: int = client.send_sms(number=normalized, text=text)
+    except SmsAeroError as error:
+        raise SmsProviderUnavailableError(str(error)) from error
+    return message_id
+
+
 @transaction.atomic
 def request_auth_code(phone: str) -> RequestCodeResult:
     """
     Создание и сохранение кода авторизации для телефона с имитацией задержки.
     """
-    _sleep_imitate_sms_sending()
     code: str = generate_4_digit_code()
     AuthenticationCode.objects.create(phone=phone, code=code)
-    return RequestCodeResult(phone=phone, code=code)
+    _send_auth_code_via_smsaero_strict(phone=phone, code=code)
+    return RequestCodeResult(phone=phone, normalized_phone=normalize_phone_for_smsaero(phone), code=code)
 
 
 def _is_code_expired(created_at) -> bool:
@@ -70,7 +122,7 @@ def verify_authentication_code(phone: str, code: str) -> User:
     возвращает пользователя.
     """
     auth_code: AuthenticationCode | None = (
-        AuthenticationCode.objects.filter(phone=phone, code=code, used_at__is_null=True).order_by("-created_at").first()
+        AuthenticationCode.objects.filter(phone=phone, code=code, used_at__isnull=True).order_by("-created_at").first()
     )
     if auth_code is None:
         raise ValueError("Неверный код активации")
