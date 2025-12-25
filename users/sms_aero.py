@@ -101,3 +101,11 @@ class SmsAeroClient:
         if not  isinstance(response.data, dict):
             raise SmsAeroError(f"Неожиданные данные для sms_status: {response.data}")
         return response.data
+
+    def sms_list(self, page: int | None = None) -> Any:
+        """
+        Получение списка SMS через /sms/list (опционально с помощью страницы).
+        """
+        parameters: dict[str, Any] | None = {"page": page} if page is not None else None
+        response: SmsAeroResponse = self._request(method="GET", path="/sms/list", parameters=parameters)
+        return response.data
