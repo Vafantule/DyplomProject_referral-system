@@ -15,19 +15,25 @@ class UserManager(BaseUserManager):
         """
         if not phone:
             raise ValueError("Номер телефона должен быть указан.")
-        user: User = self.model(phone=phone, **extra_fields)
+        phone_normalized: str = str(phone).strip()
+        user: User = self.model(phone=phone_normalized, **extra_fields)
         user.set_unusable_password()
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, phone: str, **extra_fields: object) -> "User":
+    def create_superuser(self, phone: str, password: str | None = None, **extra_fields: object) -> "User":
         """
         Создает и сохраняет суперпользователя с указанным номером телефона.
         """
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
-        return self.create_user(phone=phone, **extra_fields)
+        user: User = self.create_user(phone=phone, **extra_fields)
+
+        if password:
+            user.set_password(password)
+            user.save(update_fields=["password"])
+        return user
 
 
 class User(AbstractUser, PermissionsMixin):
@@ -48,7 +54,7 @@ class User(AbstractUser, PermissionsMixin):
     is_active: models.BooleanField = models.BooleanField(default=True, verbose_name = "Активный")
     date_joined: models.DateTimeField = models.DateTimeField(default=timezone.now, verbose_name = "Дата регистрации")
 
-    object: UserManager = UserManager()
+    objects: UserManager = UserManager()
 
     USERNAME_FIELD: str = "phone"
     REQUIRED_FIELDS: list[str] = []

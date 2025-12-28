@@ -9,18 +9,20 @@ class UserAdmin(DjangoUserAdmin):
     """
     Административные настройки для пользователя.
     """
-    list_display = ("phone", "invite_code", "activated_code", "is_staff", "is_active")
+    list_display = ("phone", "invite_code", "activated_invite", "is_staff", "is_active")
     fieldsets = (
-        (None, {"fields": ("phone", "invite_code", "activated_code")}),
-        ("Permissions", {"fields": ("is_staff", "is_active", "is_superuser", "groups", "user_permissions")})
+        (None, {"fields": ("phone", "password")}),
+        ("Referral", {"fields": ("invite_code", "activated_invite")}),
+        ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (
-        (None, {"fields": ("phone",)})
+        (None, {"fields": ("phone", "password1", "password2")})
     )
     search_fields = ("phone", "invite_code")
     ordering = ("phone",)
-    readonly_fields = ("invite_code",)
-    filter_horizontal = ("group", "user_permissions")
+    readonly_fields = ("date_joined", "last_login")
+    filter_horizontal = ("groups", "user_permissions")
 
 
 @admin.register(AuthenticationCode)
