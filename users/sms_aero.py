@@ -83,13 +83,28 @@ class SmsAeroClient:
         parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sigh}
         response: SmsAeroResponse = self._request(method="GET", path="/sms/send", parameters=parameters)
 
-        if not isinstance(response.data, list) or not response.data:
-            raise SmsAeroError(f"Неожиданные данные для send_sms: {response.data}")
+        # if not isinstance(response.data, list) or not response.data:
+        #     raise SmsAeroError(f"Неожиданные данные для send_sms: {response.data}")
+        #
+        # first_element: Any = response.data[0]
+        # if not isinstance(first_element, dict) or "id" not in first_element:
+        #     raise SmsAeroError(f"Неожиданный элемент send_sms: {first_element}")
+        # return int(first_element["id"])
 
-        first_element: Any = response.data[0]
-        if not isinstance(first_element, dict) or "id" not in first_element:
-            raise SmsAeroError(f"Неожиданный элемент send_sms: {first_element}")
-        return int(first_element["id"])
+        if isinstance(response.data, dict):
+            if "id" not in response.data:
+                raise SmsAeroError(f"Неожиданный data(dict) для send_sms без id: {response.data}")
+            return int(response.data["id"])
+        if isinstance(response.data, list):
+            if not response.data:
+                raise SmsAeroError("Неожиданные данные для send_sms: пустой список data.")
+            first_element: Any = response.data[0]
+            if not isinstance(first_element, dict) or "id" not in first_element:
+                raise SmsAeroError(f"Неожиданный элемент send_sms: {first_element}")
+            return int(first_element["id"])
+        raise SmsAeroError(f"Неожиданный тип data для send_sms: "
+                           f"type={type(response.data).__name__}, "
+                           f"value={response.data}")
 
     def sms_status(self, message_id: int) -> dict[str, Any]:
         """
