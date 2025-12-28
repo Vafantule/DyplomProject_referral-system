@@ -127,6 +127,13 @@ SIMPLE_JWT: dict[str, object] = {
 AUTH_CODE_TTL_SECONDS: int = int(os.getenv("AUTH_CODE_TTL_SECONDS", "300"))
 RETURN_DEBUG_AUTH_CODE: bool = os.getenv("RETURN_DEBUG_AUTH_CODE", False) == True
 
+SMSAERO_BASE_URL: str = os.getenv("SMSAERO_BASE_URL", "https://gate.smsaero.ru/v2")
+SMSAERO_EMAIL: str = os.getenv("SMSAERO_EMAIL", "")
+SMSAERO_API_KEY: str = os.getenv("SMSAERO_API_KEY", "")
+SMSAERO_SIGN: str = os.getenv("SMSAERO_SIGN", "SMS Aero")
+SMSAERO_USE_REAL_SENDING: bool = os.getenv("SMSAERO_USE_REAL_SENDING", False) == True
+SMSAERO_TEST_AUTH_ON_START: bool = os.getenv("SMSAERO_TEST_AUTH_ON_START", False) == True
+
 # Redis
 CACHE_ENABLED = True
 
