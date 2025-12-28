@@ -1,27 +1,36 @@
 {% extends "base.html" %}
 {% block content %}
-  <p class="text-muted">Введите номер телефона.</p>
+  <p class="text-muted">Введите номер телефона — отправим 4-значный код через SMS Aero.</p>
+  {% if error %}
+    <div class="alert alert-danger" role="alert">
+      <div class="fw-semibold mb-1">Не удалось отправить код ({{status_code}})</div>
+      <pre class="mb-0 small">{{ error }}</pre>
+      <hr>
+      <div class="small text-muted">
+        Частые причины: не настроены SMSAERO_USER/SMSAERO_API_KEY или SMSAERO_USE_REAL_SENDING=0 в строгом режиме.
+      </div>
+    </div>
+  {% endif %}
   <form method="post" class="needs-validation" novalidate>
     {% csrf_token %}
     <div class="mb-3">
-      <label for="phone" class="form-label">Номер телефона</label> 
-      <input id="phone" name="phone" class="form-control" placeholder="+79000000000" required>
+      <label for="phone" class="form-label">Номер телефона</label>
+      <input id="phone" name="phone" class="form-control" value="{{ phone|default:'' }}" placeholder="79000000000 или +79000000000" required>
       <div class="invalid-feedback">Укажите номер телефона.</div>
     </div>
-
     <button type="submit" class="btn btn-primary w-100">Запросить код</button>
-  </form> 
+  </form>
   <script>
     (() => {
-      "use strict";
-      const forms = document.querySelectorAll(".needs-validation");
+      'use strict';
+      const forms = document.querySelectorAll('.needs-validation');
       Array.from(forms).forEach(form => {
-        form.addEventListener("submit", event => {
+        form.addEventListener('submit', event => {
           if (!form.checkValidity()) {
             event.preventDefault();
             event.stopPropagation();
           }
-          form.classList.add("was-validated");
+          form.classList.add('was-validated');
         }, false);
       });
     })();

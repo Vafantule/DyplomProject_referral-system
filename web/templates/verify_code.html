@@ -25,7 +25,7 @@
       <pre class="mb-0 small">{{ error }}</pre>
     </div>
   {% endif %}
-  <form method="post" class="needs-validation" novalidate>
+  <form method="post" action="{% url 'web:ui-verify-code' %}" class="needs-validation" novalidate>
     {% csrf_token %}
     <div class="mb-3">
       <label for="code" class="form-label">Код из SMS</label>
