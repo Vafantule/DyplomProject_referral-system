@@ -31,7 +31,7 @@ class RequestCodePageView(View):
 
         request.session["phone"] = phone
         request.session["debug-code"] = (getattr(response, "data", {}) or {}).get("debug_code")
-        return redirect("ui-verify-code")
+        return redirect("web:ui-verify-code")
 
 
 class VerifyCodePageView(View):
@@ -65,7 +65,7 @@ class VerifyCodePageView(View):
             )
         request.session["access"] = response.data["access"]
         request.session["refresh"] = response.data["refresh"]
-        return redirect("ui-profile")
+        return redirect("web:ui-profile")
 
 
 class ProfilePageView(View):
@@ -76,7 +76,7 @@ class ProfilePageView(View):
     def get(self, request: HttpRequest) -> HttpResponse:
         access: str | None = request.session.get("access")
         if not access:
-            return redirect("ui-request-code")
+            return redirect("web:ui-request-code")
         client: APIClient = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         response = client.get("/api/profile/")
@@ -100,7 +100,7 @@ class ProfilePageView(View):
     def post(self, request: HttpRequest) -> HttpResponse:
         access: str | None = request.session.get("access")
         if not access:
-            return redirect("ui-request-code")
+            return redirect("web:ui-request-code")
         invite_code: str = request.POST.get("invite_code", "")
         client: APIClient = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
