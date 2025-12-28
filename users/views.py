@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer, ActivateInviteSerializer
+from .services import PhoneFormatError, SmsProviderUnavailableError
 
 
 class RequestCodeView(APIView):
@@ -18,7 +19,19 @@ class RequestCodeView(APIView):
     def post(self, request: Request) -> Response:
         serializer: RequestCodeSerializer = RequestCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        payload: dict = serializer.save()
+
+        try:
+            payload: dict = serializer.save()
+        except PhoneFormatError as error:
+            return Response(
+                {"detail": "invalid_phone", "error": str(error)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        except SmsProviderUnavailableError as error:
+            return Response(
+                {"detail": "sms_provider_error", "error": str(error)},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
         return Response(payload, status=status.HTTP_200_OK)
 
 
