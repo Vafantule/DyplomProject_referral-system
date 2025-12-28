@@ -17,6 +17,18 @@ class RequestCodePageView(View):
         phone: str = request.POST.get("phone", "")
         client: APIClient = APIClient()
         response = client.post("/api/auth/request-code/", {"phone": phone}, format="json")
+
+        if response.status_code != 200:
+            return render(
+                request,
+                "request_code.html",
+                {
+                    "phone": phone,
+                    "error": getattr(response, "data", None),
+                    "status_code": response.status_code
+                }
+            )
+
         request.session["phone"] = phone
         request.session["debug-code"] = (getattr(response, "data", {}) or {}).get("debug_code")
         return redirect("ui-verify-code")
@@ -31,7 +43,7 @@ class VerifyCodePageView(View):
         return render(
             request,
             "verify_code.html",
-            {"phone": request.session.get("phone"), "debug_code": request.sessioin.get("debug_code")},
+            {"phone": request.session.get("phone"), "debug_code": request.session.get("debug_code")},
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -39,13 +51,16 @@ class VerifyCodePageView(View):
         code: str = request.POST.get("code", "")
         client: APIClient = APIClient()
         response = client.post("/api/auth/verify-code/", {"phone": phone, "code": code}, format="json")
+
         if response.status_code != 200:
             return render(
                 request,
                 "verify_code.html",
                 {
                     "phone": phone,
+                    "debug_code": request.session.get("debug_code"),
                     "error": getattr(response, "data", None),
+                    "status_code": response.status_code
                 },
             )
         request.session["access"] = response.data["access"]
@@ -65,6 +80,17 @@ class ProfilePageView(View):
         client: APIClient = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         response = client.get("/api/profile/")
+
+        if response.status_code != 200:
+            return render(
+                request,
+                "profile.html",
+                {
+                    "error": getattr(response, "data", None),
+                    "status_cose": response.status_code,
+                    "profile": {}
+                }
+            )
         return render(
             request,
             "profile.html",
@@ -85,12 +111,14 @@ class ProfilePageView(View):
         )
         if response.status_code != 200:
             profile_response = client.get("/api/profile/")
+            profile_data  = profile_response.data if profile_response.status_code == 200 else {}
             return render(
                 request,
                 "profile.html",
                 {
-                    "profile": getattr(profile_response, "data", None),
+                    "profile": getattr(profile_data, "data", None),
                     "error": getattr(response, "data", None),
+                    "status_code": response.status_code
                 }
             )
         return render(request, "profile.html", {"profile": getattr(response, "data", None)})
