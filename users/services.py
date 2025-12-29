@@ -153,13 +153,15 @@ def activate_invite_code(user: User, invite_code: str) -> User:
     """
     Активация пригласительного кода для пользователя (только один раз).
     """
-    if user.activated_invite is not None:
-        raise ValueError("Пригласительный код уже активирован.")
     owner: User | None = User.objects.filter(invite_code=invite_code).first()
     if owner is None:
         raise ValueError("Пригласительный код не существует")
     if owner.id == user.id:
         raise ValueError("Невозможно активировать собственный пригласительный код.")
+    if user.activated_invite is not None:
+        if user.activated_invite_id == owner.id:
+            raise ValueError("Этот пригласительный код уже активирован.")
+        raise ValueError("Пригласительный код уже активирован.")
 
     user.activated_invite = owner
     user.save(update_fields=["activated_invite"])
