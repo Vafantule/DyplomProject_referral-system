@@ -101,3 +101,18 @@ class WebViewTests(TestCase):
         mock_get.return_value = FakeDRFResponse(status_code=200, data={"phone": "9999999999", "invite_code": "XYZ987"})
         response: Any = self.client.get(reverse("web:ui-profile"))
         self.assertEqual(response.status_code, 200)
+
+    @patch("web.views.APIClient.post")
+    @patch("web.views.APIClient.get")
+    def test_profile_post_invite_error_renders_error_and_profile(self, mock_get: Any, mock_post: Any) -> None:
+        """
+        Если активация инвайта падает, UI должен показать ошибку и текущий профиль.
+        """
+        session = self.client.session
+        session["access"] = "token"
+        session.save()
+        mock_post.return_value = FakeDRFResponse(status_code=400, data={"nor_field_errors": ["Пригласительный код не существует"]})
+        mock_get.return_value = FakeDRFResponse(status_code=200, data={"phone": "9999999999", "invite_code": "XYZ987"})
+        response: Any = self.client.post(reverse("web:ui-profile"), data={"invite_code": "POETRY"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Пригласительный код не существует")
