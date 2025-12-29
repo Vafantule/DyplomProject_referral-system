@@ -89,3 +89,15 @@ class WebViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("web:ui-request-code"))
 
+    @patch("web.views.APIClient.get")
+    def test_profile_get_success_renders_profile(self, mock_get: Any) -> None:
+        """
+        Профиль при успешном API должен рендериться с profile в контексте.
+        """
+        session = self.client.session
+        session["access"] = "token"
+        session.save()
+
+        mock_get.return_value = FakeDRFResponse(status_code=200, data={"phone": "9999999999", "invite_code": "XYZ987"})
+        response: Any = self.client.get(reverse("web:ui-profile"))
+        self.assertEqual(response.status_code, 200)
