@@ -1,9 +1,21 @@
 from __future__ import annotations
 
+from typing import Any
+
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
 from django.views import View
 from rest_framework.test import APIClient
+
+
+def _response_data(response: Any) -> dict[str, Any]:
+    """
+    Возвращает response.data в виде dict, если это возможно.
+    """
+    data: Any = getattr(response, "data", None)
+    if isinstance(data, dict):
+        return data
+    return {}
 
 
 class RequestCodePageView(View):
