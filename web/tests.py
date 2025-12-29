@@ -81,3 +81,11 @@ class WebViewTests(TestCase):
         self.assertEqual(session.get("access"), "answer")
         self.assertEqual(session.get("refresh"), "response")
 
+    def test_profile_get_without_access_redirects_t_request_code(self) -> None:
+        """
+        Без access в сессии профиль должен редиректить на страницу запроса кода.
+        """
+        response: Any = self.client.get(reverse("web:ui-profile"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("web:ui-request-code"))
+
