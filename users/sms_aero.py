@@ -81,6 +81,11 @@ class SmsAeroClient:
         получение идентификатора сообщения от провайдера.
         """
         parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sigh}
+
+        # Тестовый запрос для проверки работы.
+        # response: SmsAeroResponse = self._request(method="GET", path="/sms/testsend", parameters=parameters)
+
+        # Рабочий запрос для проведения отправки сообщений.
         response: SmsAeroResponse = self._request(method="GET", path="/sms/send", parameters=parameters)
 
         # if not isinstance(response.data, list) or not response.data:
