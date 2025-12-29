@@ -60,23 +60,31 @@ class VerifyCodePageView(View):
     Контроллер страницы пользовательского интерфейса
     для проверки кода и хранения JWT в сессии.
     """
+    template_name: str = "verify_code.html"
+
     def get(self, request: HttpRequest) -> HttpResponse:
+        """
+        Отображает страницу ввода кода.
+        """
         return render(
             request,
-            "verify_code.html",
+            self.template_name,
             {"phone": request.session.get("phone"), "debug_code": request.session.get("debug_code")},
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
-        phone: str = request.session.get("phone", "")
-        code: str = request.POST.get("code", "")
+        """
+        Отправляет phone+code в API /api/auth/verify-code/ и сохраняет access/refresh в сессии.
+        """
+        phone: str = str(request.session.get("phone", "")).strip()
+        code: str = request.POST.get("code", "").strip()
         client: APIClient = APIClient()
         response = client.post("/api/auth/verify-code/", {"phone": phone, "code": code}, format="json")
 
         if response.status_code != 200:
             return render(
                 request,
-                "verify_code.html",
+                self.template_name,
                 {
                     "phone": phone,
                     "debug_code": request.session.get("debug_code"),
@@ -84,8 +92,10 @@ class VerifyCodePageView(View):
                     "status_code": response.status_code
                 },
             )
-        request.session["access"] = response.data["access"]
-        request.session["refresh"] = response.data["refresh"]
+        payload: dict[str, Any] = _response_data(response)
+
+        request.session["access"] = payload.get("access")
+        request.session["refresh"] = payload.get("refresh")
         return redirect("web:ui-profile")
 
 
