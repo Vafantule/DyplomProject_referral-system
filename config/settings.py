@@ -9,7 +9,14 @@ from dotenv import load_dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / ".env", override=True)
+ENV: str = os.getenv("ENV", "dev").strip().lower()
+
+ENV_FILE_BY_NAME: dict[str, str] = {"dev": ".env.dev", "production": ".env.prod"}
+
+env_filename: str = ENV_FILE_BY_NAME.get(ENV, ".env")
+
+load_dotenv(BASE_DIR / env_filename, override=True)
+load_dotenv(BASE_DIR / ".env", override=False)
 
 # Хелперы парсинга env
 def env_str(name: str, default: str = "") -> str:
@@ -159,7 +166,7 @@ SIMPLE_JWT: dict[str, object] = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 
-AUTH_CODE_TTL_SECONDS: int = env_int("AUTH_CODE_TTL_SECONDS", "300")
+AUTH_CODE_TTL_SECONDS: int = env_int("AUTH_CODE_TTL_SECONDS", 300)
 RETURN_DEBUG_AUTH_CODE: bool = env_bool("RETURN_DEBUG_AUTH_CODE", False)
 
 SMSAERO_BASE_URL: str = env_str("SMSAERO_BASE_URL", "https://gate.smsaero.ru/v2")
