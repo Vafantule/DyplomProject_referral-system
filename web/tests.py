@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -20,3 +21,18 @@ class WebViewTests(TestCase):
         """
         response: Any = self.client.get(reverse("web:ui-request-code"))
         self.assertEqual(response.status_code, 200)
+
+
+    @patch("web.views.APIClient.post")
+    def test_request_code_post_success_sets_session_and_redirects(self, mock_post: Any) -> None:
+        """
+        Успешный запрос кода должен записать phone/debug_code в сессию и редиректить на verify.
+        """
+        mock_post.return_value = FakeDRFResponse(status_code=200, data={"detail": "code-sent", "debug_code": "1234"})
+        response: Any = self.client.post(reverse("web:ui-request-code"), data={"phone": "9999999999"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("web:ui-verify-code"))
+
+        session = self.client.session
+        self.assertEqual(session.get("phone"), "9999999999")
+        self.assertEqual(session.get("debug_code"), "1234")
