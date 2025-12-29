@@ -11,13 +11,48 @@ BASE_DIR: Path = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env", override=True)
 
+# Хелперы парсинга env
+def env_str(name: str, default: str = "") -> str:
+    """
+    Безопасное преобразование переменной окружения в строку.
+    """
+    return str(os.getenv(name, default))
+
+
+def env_int(name: str, default: int) -> int:
+    """
+    Безопасное преобразование переменной окружения в число.
+    """
+    value: str = str(os.getenv(name, str(default)))
+    try:
+        return int(value)
+    except ValueError:
+        return default
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    """
+    Безопасное преобразование переменной окружения в список строк.
+    """
+    value: str = str(os.getenv(name, default))
+    items: list[str] = [element.strip() for element in value.split(",")] if value else []
+    return [element for element in items if element]
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    """
+    Безопасное преобразование переменной окружения в логическое значение (True/False).
+    """
+    value: str = str(os.getenv(name, str(default)))
+    return value.strip().lower() in ("1", "true", "yes", "y", "on")
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY: str = os.getenv("SECRET_KEY", "insecure-dev-key")
+SECRET_KEY: str = env_str("SECRET_KEY", "insecure-dev-key")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG: bool = os.getenv("DEBUG", False) == True
+DEBUG: bool = env_bool("DEBUG", False)
 
-ALLOWED_HOSTS: list[str] = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS: list[str] = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 # Application definition
 INSTALLED_APPS: list[str] = [
@@ -79,13 +114,13 @@ DATABASES: dict[str, dict[str, str]] = {
 AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
 
 # Internationalization
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE: str = env_str("LANGUAGE_CODE", "en-us")
 
-TIME_ZONE = "Asia/Yekaterinburg"
+TIME_ZONE: str = env_str("TIME_ZONE", "Asia/Yekaterinburg")
 
-USE_I18N = True
+USE_I18N: bool = True
 
-USE_TZ = True
+USE_TZ: bool = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL: str = "/static/"
@@ -124,22 +159,25 @@ SIMPLE_JWT: dict[str, object] = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 
-AUTH_CODE_TTL_SECONDS: int = int(os.getenv("AUTH_CODE_TTL_SECONDS", "300"))
-RETURN_DEBUG_AUTH_CODE: bool = os.getenv("RETURN_DEBUG_AUTH_CODE", False) == True
+AUTH_CODE_TTL_SECONDS: int = env_int("AUTH_CODE_TTL_SECONDS", "300")
+RETURN_DEBUG_AUTH_CODE: bool = env_bool("RETURN_DEBUG_AUTH_CODE", False)
 
-SMSAERO_BASE_URL: str = os.getenv("SMSAERO_BASE_URL", "https://gate.smsaero.ru/v2")
-SMSAERO_EMAIL: str = os.getenv("SMSAERO_EMAIL", "")
-SMSAERO_API_KEY: str = os.getenv("SMSAERO_API_KEY", "")
-SMSAERO_SIGN: str = os.getenv("SMSAERO_SIGN", "SMS Aero")
-SMSAERO_USE_REAL_SENDING: bool = os.getenv("SMSAERO_USE_REAL_SENDING", False) == True
-SMSAERO_TEST_AUTH_ON_START: bool = os.getenv("SMSAERO_TEST_AUTH_ON_START", False) == True
+SMSAERO_BASE_URL: str = env_str("SMSAERO_BASE_URL", "https://gate.smsaero.ru/v2")
+SMSAERO_EMAIL: str = env_str("SMSAERO_EMAIL", "")
+SMSAERO_API_KEY: str = env_str("SMSAERO_API_KEY", "")
+SMSAERO_SIGN: str = env_str("SMSAERO_SIGN", "SMS Aero")
+SMSAERO_USE_REAL_SENDING: bool = env_bool("SMSAERO_USE_REAL_SENDING", False)
+SMSAERO_TEST_AUTH_ON_START: bool = env_bool("SMSAERO_TEST_AUTH_ON_START", False)
+
+SMSAERO_DEV_MODE: bool = env_bool("SMSAERO_DEV_MODE", True)
+SMSAERO_STRICT_MODE: bool = env_bool("SMSAERO_STRICT_MODE", False)
 
 # Redis
-CACHE_ENABLED = True
+CACHE_ENABLED: bool = env_bool("CACHE_ENABLED", True)
 
-REDIS_URL = os.getenv("REDIS_URL",)
+REDIS_URL: str = env_str("REDIS_URL", "")
 
-CACHES = {
+CACHES: dict[str, dict[str, str]] = {
     'default': {
         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
         'LOCATION': os.getenv('REDIS_URL', REDIS_URL),
@@ -147,17 +185,17 @@ CACHES = {
 }
 
 # Celery
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", os.getenv("REDIS_URL", REDIS_URL))
+CELERY_BROKER_URL: str = env_str("CELERY_BROKER_URL", os.getenv("REDIS_URL", REDIS_URL))
 
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+CELERY_RESULT_BACKEND: str = env_str("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 
-CELERY_TIMEZONE = "Asia/Yekaterinburg"
+CELERY_TIMEZONE: str = "Asia/Yekaterinburg"
 
-CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TRACK_STARTED: bool = env_bool("CELERY_TASK_TRACK_STARTED", True)
 
-CELERY_TASK_TIME_LIMIT = 30 * 60
+CELERY_TASK_TIME_LIMIT: int = env_int("CELERY_TASK_TIME_LIMIT", 30 * 60)
 
-CELERY_BEAT_SCHEDULE = {
+CELERY_BEAT_SCHEDULE: dict[str, object] = {
     "send-due-habit-reminders-every-minute": {
         "task": "habits.tasks.send_due_habit_reminders",
         "schedule": 60.0,
