@@ -1,8 +1,12 @@
 from __future__ import annotations
 
-from django.contrib.auth.models import AbstractUser, BaseUserManager, PermissionsMixin
+from typing import Any
+
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
+
+from .utils import generate_invite_code
 
 
 class UserManager(BaseUserManager):
@@ -36,12 +40,18 @@ class UserManager(BaseUserManager):
         return user
 
 
-class User(AbstractUser, PermissionsMixin):
+class User(AbstractBaseUser, PermissionsMixin):
     """
     Модель пользователя, использующая телефон в качестве уникального идентификатора.
     """
     phone: models.CharField = models.CharField(max_length=32, unique=True, verbose_name="Номер телефона")
-    invite_code: models.CharField = models.CharField(max_length=6, unique=True, verbose_name="Пригласительный код")
+    invite_code: models.CharField = models.CharField(
+        max_length=6,
+        unique=True,
+        blank=True,
+        default="",
+        verbose_name="Пригласительный код"
+    )
     activated_invite: models.ForeignKey = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
@@ -62,6 +72,18 @@ class User(AbstractUser, PermissionsMixin):
     class Meta:
         verbose_name = "Пользователь"
         verbose_name_plural = "Пользователи"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Перед сохранением убедиться, что параметр invite_code задан и является уникальным.
+        """
+        if not self.invite_code:
+            for _ in range(50):
+                candidate: str = generate_invite_code()
+                if not User.objects.filter(invite_code=candidate).exists():
+                    self.invite_code = candidate
+                    break
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         """

@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import random
 import re
-import string
-import time
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -12,6 +10,7 @@ from django.utils import timezone
 
 from .models import User, AuthenticationCode
 from .sms_aero import SmsAeroClient, SmsAeroError
+from .utils import generate_invite_code
 
 
 @dataclass(frozen=True)
@@ -68,12 +67,12 @@ def generate_4_digit_code() -> str:
     return f"{random.randint(0, 9999):04d}"
 
 
-def generate_invite_code() -> str:
+def _dev_mode_enabled() -> bool:
     """
-    Генерирование 6-символьного пригласительного кода.
+    DEV-режим отправки: разрешает тестировать без реального SMS.
     """
-    alphabet: str = string.ascii_letters + string.digits
-    return "".join(random.choice(alphabet) for _ in range(6))
+    return (bool(getattr(settings, "SMSAERO_DEV_MODE", False))
+            and not bool(getattr(settings, "SMSAERO_STRICT_MODE", True)))
 
 
 def _send_auth_code_via_smsaero_strict(phone: str, code: str) -> int:
@@ -81,16 +80,21 @@ def _send_auth_code_via_smsaero_strict(phone: str, code: str) -> int:
     Отправка кода авторизации строго через SMS Aero:
     вызывание ошибки PhoneFormatError или SmsProviderUnavailableError.
     """
-    if not settings.SMSAERO_USE_REAL_SENDING:
-        raise SmsProviderUnavailableError("Отправка SMS-сообщений отключена "
-                                          "(SMSAERO_USE_REAL_SENDING=0 or False) в строгом режиме.")
     normalized: str = validate_phone_for_smsaero(phone)
+
+    if not settings.SMSAERO_USE_REAL_SENDING:
+        if _dev_mode_enabled():
+            return 0
+        raise SmsProviderUnavailableError("Отправка SMS-сообщений отключена "
+                                          "(SMSAERO_USE_REAL_SENDING=0 or False).")
     client: SmsAeroClient = SmsAeroClient()
     text: str = f"Ваш код авторизации: {code}"
 
     try:
         message_id: int = client.send_sms(number=normalized, text=text)
     except SmsAeroError as error:
+        if _dev_mode_enabled():
+            return 0
         raise SmsProviderUnavailableError(str(error)) from error
     return message_id
 
@@ -101,6 +105,7 @@ def request_auth_code(phone: str) -> RequestCodeResult:
     Создание и сохранение кода авторизации для телефона с имитацией задержки.
     """
     code: str = generate_4_digit_code()
+    validate_phone_for_smsaero(phone)
     AuthenticationCode.objects.create(phone=phone, code=code)
     _send_auth_code_via_smsaero_strict(phone=phone, code=code)
     return RequestCodeResult(phone=phone, normalized_phone=normalize_phone_for_smsaero(phone), code=code)
