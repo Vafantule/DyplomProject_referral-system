@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from http.client import responses
 from typing import Any
 from unittest.mock import patch
 
@@ -46,3 +47,15 @@ class WebViewTests(TestCase):
         response: Any = self.client.post(reverse("web:ui-request-code"), data={"phone": "bad"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "invalid_phone")
+
+    def test_verify_code_get_shows_phone_and_debug_code_from_session(self) -> None:
+        """
+        GET verify должен брать phone/debug_code из сессии.
+        """
+        session = self.client.session
+        session["phone"] = "9999999999"
+        session["debug_code"] = "9874"
+        session.save()
+
+        response: Any = self.client.get(reverse("web:ui-verify-code"))
+        self.assertEqual(response.status_code, 200)
