@@ -36,3 +36,13 @@ class WebViewTests(TestCase):
         session = self.client.session
         self.assertEqual(session.get("phone"), "9999999999")
         self.assertEqual(session.get("debug_code"), "1234")
+
+    @patch("web.views.APIClient.post")
+    def test_request_code_post_error_render_with_error(self, mock_post: Any) -> None:
+        """
+        Если API вернул ошибку, страница должна рендириться с error и status_code.
+        """
+        mock_post.return_value = FakeDRFResponse(status_code=400, data={"detail": "invalid_phone"})
+        response: Any = self.client.post(reverse("web:ui-request-code"), data={"phone": "bad"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "invalid_phone")
