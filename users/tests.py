@@ -62,3 +62,27 @@ class UsersApiTests(TestCase):
         """
         request = self.client_http.get("/api/profile/")
         self.assertEqual(request.status_code, 401)
+
+    def test_profile_with_jtw_returns_user_data(self) -> None:
+        """
+        Профиль с JWT должен вернуть данные пользователя.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999996"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999996", "code": code},
+            content_type="application/json"
+        )
+        access: str = request_2.json()["access"]
+
+        request_3 = self.client_http.get("/api/profile/", HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(request_3.status_code, 200)
+
+        profile: dict[str, Any] = request_3.json()
+        self.assertEqual(profile["phone"], "+79999999996")
+        self.assertTrue(profile["invite_code"])
