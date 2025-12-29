@@ -55,3 +55,10 @@ class UsersApiTests(TestCase):
         self.assertTrue(payload.get("access"))
         self.assertTrue(payload.get("refresh"))
         self.assertEqual(payload["user"]["phone"], "+79999999997")
+
+    def test_profile_requires_jwt(self) -> None:
+        """
+        Профиль без JWT должен вернуть 401.
+        """
+        request = self.client_http.get("/api/profile/")
+        self.assertEqual(request.status_code, 401)
