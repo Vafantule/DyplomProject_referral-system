@@ -86,3 +86,52 @@ class UsersApiTests(TestCase):
         profile: dict[str, Any] = request_3.json()
         self.assertEqual(profile["phone"], "+79999999996")
         self.assertTrue(profile["invite_code"])
+
+    def test_activate_invite_code_success(self) -> None:
+        """
+        Пользователь B должен суметь активировать invite_code пользователя A.
+        """
+        request_user_a_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999995"},
+            content_type="application/json"
+        )
+        code_user_a: str = request_user_a_1.json()["debug_code"]
+        request_user_a_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999995", "code": code_user_a},
+            content_type="application/json"
+        )
+        access_user_a: str = request_user_a_2.json()["access"]
+        invite_user_a: str = request_user_a_2.json()["user"]["invite_code"]
+
+        request_user_b_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999994"},
+            content_type="application/json"
+        )
+        code_user_b: str = request_user_b_1.json()["debug_code"]
+        request_user_b_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999994", "code": code_user_b},
+            content_type="application/json"
+        )
+        access_user_b: str = request_user_b_2.json()["access"]
+
+        request_activate = self.client_http.post(
+            "/api/profile/activate-invite/",
+            data={"invite_code": invite_user_a},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {access_user_b}"
+        )
+        self.assertEqual(request_activate.status_code, 200)
+        profile_user_b: dict[str, Any] = request_activate.json()
+        self.assertEqual(profile_user_b["activated_invite_code"], invite_user_a)
+
+        request_profile_user_a = self.client_http.get(
+            "/api/profile/",
+            HTTP_AUTHORIZATION=f"Bearer {access_user_a}"
+        )
+        self.assertEqual(request_profile_user_a.status_code, 200)
+        profile_user_a: dict[str, Any] = request_profile_user_a.json()
+        self.assertIn("+79999999994", profile_user_a["referrals"])
