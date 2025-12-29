@@ -36,7 +36,7 @@ class RequestCodePageView(View):
         """
         phone: str = request.POST.get("phone", "").strip()
         client: APIClient = APIClient()
-        response = client.post("/api/auth/request-code/", {"phone": phone}, format="json")
+        response: Any = client.post("/api/auth/request-code/", {"phone": phone}, format="json")
 
         if response.status_code != 200:
             return render(
@@ -79,7 +79,7 @@ class VerifyCodePageView(View):
         phone: str = str(request.session.get("phone", "")).strip()
         code: str = request.POST.get("code", "").strip()
         client: APIClient = APIClient()
-        response = client.post("/api/auth/verify-code/", {"phone": phone, "code": code}, format="json")
+        response: Any = client.post("/api/auth/verify-code/", {"phone": phone, "code": code}, format="json")
 
         if response.status_code != 200:
             return render(
@@ -104,18 +104,31 @@ class ProfilePageView(View):
     Контроллер страницы пользовательского интерфейса
     для просмотра профиля и активации пригласительного кода.
     """
+    template_name: str = "profile.html"
+
+    def _api_client_with_auth(self, access: str) -> APIClient:
+        """
+        Возвращает APIClient с заголовком Authorization: Bearer <access>.
+        """
+        client: APIClient = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        return client
+
+
     def get(self, request: HttpRequest) -> HttpResponse:
+        """
+        Загружает профиль из API /api/profile/ и отображает страницу.
+        """
         access: str | None = request.session.get("access")
         if not access:
             return redirect("web:ui-request-code")
-        client: APIClient = APIClient()
-        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        response = client.get("/api/profile/")
+        client: APIClient = self._api_client_with_auth(access)
+        response: Any = client.get("/api/profile/")
 
         if response.status_code != 200:
             return render(
                 request,
-                "profile.html",
+                self.template_name,
                 {
                     "error": getattr(response, "data", None),
                     "status_cose": response.status_code,
@@ -124,32 +137,35 @@ class ProfilePageView(View):
             )
         return render(
             request,
-            "profile.html",
-            {"profile": getattr(response, "data", None)}
+            self.template_name,
+            {"profile": _response_data(response)}
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
+        """
+        Активирует invite_code через API /api/profile/activate-invite/ и отображает обновлённый профиль.
+        """
         access: str | None = request.session.get("access")
         if not access:
             return redirect("web:ui-request-code")
-        invite_code: str = request.POST.get("invite_code", "")
-        client: APIClient = APIClient()
-        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        response = client.post(
+        invite_code: str = request.POST.get("invite_code", "").strip()
+        client: APIClient = self._api_client_with_auth(access)
+        response: Any = client.post(
             "/api/profile/activate-invite/",
             {"invite_code": invite_code},
             format="json"
         )
         if response.status_code != 200:
-            profile_response = client.get("/api/profile/")
-            profile_data  = profile_response.data if profile_response.status_code == 200 else {}
+            profile_response: Any = client.get("/api/profile/")
+            profile_data: dict[str, Any] = (
+                _response_data(profile_response)) if profile_response.status_code == 200 else {}
             return render(
                 request,
-                "profile.html",
+                self.template_name,
                 {
-                    "profile": getattr(profile_data, "data", None),
+                    "profile": profile_data,
                     "error": getattr(response, "data", None),
                     "status_code": response.status_code
                 }
             )
-        return render(request, "profile.html", {"profile": getattr(response, "data", None)})
+        return render(request, self.template_name, {"profile": _response_data(response)})
