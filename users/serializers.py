@@ -90,5 +90,5 @@ class ActivateInviteSerializer(serializers.Serializer):
         try:
             activate_invite_code(user=user, invite_code=attributes["invite_code"])
         except ValueError as error:
-            raise serializers.ValidationError(str(error))
+            raise serializers.ValidationError({"invite_code": str(error)})
         return attributes
