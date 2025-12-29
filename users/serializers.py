@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 
 from rest_framework import serializers
@@ -17,7 +19,7 @@ class RequestCodeSerializer(serializers.Serializer):
         Создание запроса на получение кода авторизации и возврат ответа.
         """
         result = request_auth_code(phone=validated_data["phone"])
-        payload: dict = {"detail": "code_sent"}
+        payload: dict[str, Any] = {"detail": "code_sent"}
         if settings.DEBUG and settings.RETURN_DEBUG_AUTH_CODE:
             payload["debug_code"] = result.code
         return payload
@@ -84,11 +86,21 @@ class ActivateInviteSerializer(serializers.Serializer):
 
     def validate(self, attributes: dict) -> dict:
         """
-        Проверка и активация кода приглашения для текущего пользователя.
+        Проверка и входных данных для текущего пользователя.
+        """
+        if not attributes.get("invite_code"):
+            raise serializers.ValidationError({"invite_code": "Пригласительный код обязателен."})
+        return attributes
+
+
+    def create(self, validated_data: dict[str, Any]) -> User:
+        """
+        Активация кода приглашения для текущего пользователя и возврат пользователя.
         """
         user: User = self.context["request"].user
         try:
-            activate_invite_code(user=user, invite_code=attributes["invite_code"])
+            activate_invite_code(user=user, invite_code=validated_data["invite_code"])
         except ValueError as error:
             raise serializers.ValidationError({"invite_code": str(error)})
-        return attributes
+        user.refresh_from_db()
+        return user
