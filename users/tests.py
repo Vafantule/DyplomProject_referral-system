@@ -135,3 +135,31 @@ class UsersApiTests(TestCase):
         self.assertEqual(request_profile_user_a.status_code, 200)
         profile_user_a: dict[str, Any] = request_profile_user_a.json()
         self.assertIn("+79999999994", profile_user_a["referrals"])
+
+    def test_activate_invite_code_rejects_self(self) -> None:
+        """
+        Нельзя активировать собственный invite_code.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999993"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999993", "code": code},
+            content_type="application/json"
+        )
+        access: str = request_2.json()["access"]
+        invite: str = request_2.json()["user"]["invite_code"]
+
+        request_3 = self.client_http.post(
+            "/api/profile/activate-invite/",
+            data={"invite_code": invite},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {access}"
+        )
+        self.assertEqual(request_3.status_code, 400)
+        payload: dict[str, Any] = request_3.json()
+        self.assertIn("invite_code", payload)
