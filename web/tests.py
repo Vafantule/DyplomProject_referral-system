@@ -59,3 +59,25 @@ class WebViewTests(TestCase):
 
         response: Any = self.client.get(reverse("web:ui-verify-code"))
         self.assertEqual(response.status_code, 200)
+
+    @patch("web.views.APIClient.post")
+    def test_verify_code_post_success_sets_tokens_and_redirects(self, mock_post: Any) -> None:
+        """
+        Успешная проверка кода должна сохранить JWT в сессии и редиректить на профиль.
+        """
+        session = self.client.session
+        session["phone"] = "9999999999"
+        session.save()
+
+        mock_post.return_value = FakeDRFResponse(
+            status_code=200,
+            data={"access": "answer", "refresh": "response", "user": {"phone": "9999999999"}}
+        )
+        response: Any = self.client.post(reverse("web:ui-verify-code"), data={"code": "9874"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("web:ui-profile"))
+
+        session = self.client.session
+        self.assertEqual(session.get("access"), "answer")
+        self.assertEqual(session.get("refresh"), "response")
+
