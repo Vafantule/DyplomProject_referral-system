@@ -22,27 +22,36 @@ class RequestCodePageView(View):
     """
     Контроллер страницы пользовательского интерфейса для запроса кода авторизации.
     """
+    template_name: str = "request_code.html"
+
     def get(self, request: HttpRequest) -> HttpResponse:
-        return render(request, "request_code.html", {})
+        """
+        Отображает страницу ввода телефона.
+        """
+        return render(request, self.template_name, {})
 
     def post(self, request: HttpRequest) -> HttpResponse:
-        phone: str = request.POST.get("phone", "")
+        """
+        Отправляет номер телефона в API /api/auth/request-code/.
+        """
+        phone: str = request.POST.get("phone", "").strip()
         client: APIClient = APIClient()
         response = client.post("/api/auth/request-code/", {"phone": phone}, format="json")
 
         if response.status_code != 200:
             return render(
                 request,
-                "request_code.html",
+                self.template_name,
                 {
                     "phone": phone,
                     "error": getattr(response, "data", None),
                     "status_code": response.status_code
                 }
             )
+        payload: dict[str, Any] = _response_data(response)
 
         request.session["phone"] = phone
-        request.session["debug-code"] = (getattr(response, "data", {}) or {}).get("debug_code")
+        request.session["debug_code"] = payload.get("debug_code")
         return redirect("web:ui-verify-code")
 
 
