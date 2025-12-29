@@ -33,3 +33,25 @@ class UsersApiTests(TestCase):
         self.assertEqual(payload.get("detail"), "code_sent")
         self.assertTrue(payload.get("debug_code"))
         self.assertTrue(AuthenticationCode.objects.filter(phone="79999999998").exists())
+
+    def test_verify_code_returns_tokens(self) -> None:
+        """
+        verify-code должен вернуть refresh/access при корректном коде.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999997"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999997", "code": code},
+            content_type="application/json"
+        )
+        self.assertEqual(request_2.status_code, 200)
+
+        payload: dict[str, Any] = request_2.json()
+        self.assertTrue(payload.get("access"))
+        self.assertTrue(payload.get("refresh"))
+        self.assertEqual(payload["user"]["phone"], "+79999999997")
