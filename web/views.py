@@ -131,7 +131,7 @@ class ProfilePageView(View):
                 self.template_name,
                 {
                     "error": getattr(response, "data", None),
-                    "status_cose": response.status_code,
+                    "status_code": response.status_code,
                     "profile": {}
                 }
             )
