@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 from django.test import TestCase, override_settings, Client
+from django.utils import timezone
 
 from .models import AuthenticationCode, User
 from .services import request_auth_code, PhoneFormatError, verify_authentication_code
@@ -219,3 +220,13 @@ class UsersServicesTests(TestCase):
         result = request_auth_code(phone)
         user = verify_authentication_code(phone="89999999701", code=result.code)
         self.assertEqual(user.phone, phone)
+
+    @override_settings(AUTH_CODE_TTL_SECONDS=1)
+    def test_verify_authentication_code_rejects_expired_code_strict(self) -> None:
+        """Если код существует, но просрочен — ошибка 'Код активации истек'."""
+        phone = "89999999601"
+        AuthenticationCode.objects.create(phone=phone, code="9876")
+        AuthenticationCode.objects.filter(phone=phone, code="9876").update(
+            created_at=timezone.now() - timezone.timedelta(seconds=5))
+        with self.assertRaisesMessage(ValueError, "Код активации истек"):
+            verify_authentication_code(phone=phone, code="9876")
