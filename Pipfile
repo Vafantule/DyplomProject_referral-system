@@ -23,8 +23,13 @@ pandas = "*"
 pillow = "*"
 python-crontab = "*"
 isort = "*"
+django-cors-headers = "*"
+django-redis = "*"
 redis = "*"
 requests = "*"
+drf-spectacular = "*"
+pytest-django = "*"
+pytest = "*"
 
 [dev-packages]
 

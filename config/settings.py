@@ -72,6 +72,8 @@ INSTALLED_APPS: list[str] = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
+    "corsheaders",
+    "django_celery_beat",
     "users",
     "web",
 ]
@@ -79,6 +81,7 @@ INSTALLED_APPS: list[str] = [
 MIDDLEWARE: list[str] = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -118,7 +121,12 @@ DATABASES: dict[str, dict[str, str]] = {
 }
 
 # Password validation
-AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = []
+AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
 
 # Internationalization
 LANGUAGE_CODE: str = env_str("LANGUAGE_CODE", "en-us")
@@ -151,6 +159,8 @@ REST_FRAMEWORK: dict[str, object] = {
         "rest_framework.permissions.IsAuthenticated",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": env_int("PAGE_SIZE", 20),
 }
 
 # Настройки spectacular
@@ -169,6 +179,7 @@ SIMPLE_JWT: dict[str, object] = {
 AUTH_CODE_TTL_SECONDS: int = env_int("AUTH_CODE_TTL_SECONDS", 300)
 RETURN_DEBUG_AUTH_CODE: bool = env_bool("RETURN_DEBUG_AUTH_CODE", False)
 
+# Настройки SMSAERO
 SMSAERO_BASE_URL: str = env_str("SMSAERO_BASE_URL", "https://gate.smsaero.ru/v2")
 SMSAERO_EMAIL: str = env_str("SMSAERO_EMAIL", "")
 SMSAERO_API_KEY: str = env_str("SMSAERO_API_KEY", "")
@@ -179,33 +190,35 @@ SMSAERO_TEST_AUTH_ON_START: bool = env_bool("SMSAERO_TEST_AUTH_ON_START", False)
 SMSAERO_DEV_MODE: bool = env_bool("SMSAERO_DEV_MODE", True)
 SMSAERO_STRICT_MODE: bool = env_bool("SMSAERO_STRICT_MODE", False)
 
-# Redis
+# Настройки Redis
 CACHE_ENABLED: bool = env_bool("CACHE_ENABLED", True)
+REDIS_URL: str = env_str("REDIS_URL", "redis://localhost:6379/0")
 
-REDIS_URL: str = env_str("REDIS_URL", "")
-
-CACHES: dict[str, dict[str, str]] = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        'LOCATION': os.getenv('REDIS_URL', REDIS_URL),
+CACHES: dict[str, dict[str, object]] = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_URL,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
     }
 }
 
-# Celery
-CELERY_BROKER_URL: str = env_str("CELERY_BROKER_URL", os.getenv("REDIS_URL", REDIS_URL))
+# Настройки Celery
+CELERY_BROKER_URL: str = env_str("CELERY_BROKER_URL", REDIS_URL)
 
 CELERY_RESULT_BACKEND: str = env_str("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 
-CELERY_TIMEZONE: str = "Asia/Yekaterinburg"
+CELERY_TIMEZONE: str = env_str("CELERY_TIMEZONE", TIME_ZONE)
 
 CELERY_TASK_TRACK_STARTED: bool = env_bool("CELERY_TASK_TRACK_STARTED", True)
 
 CELERY_TASK_TIME_LIMIT: int = env_int("CELERY_TASK_TIME_LIMIT", 30 * 60)
 
-CELERY_BEAT_SCHEDULE: dict[str, object] = {
-    "send-due-habit-reminders-every-minute": {
-        "task": "habits.tasks.send_due_habit_reminders",
-        "schedule": 60.0,
-        "args": (),
-    },
-}
+# Настройки Celery beat
+CELERY_BEAT_SCHEDULER: str = "django_celery_beat.schedulers:DatabaseScheduler"
+
+# Настройки CORS
+CORS_ALLOW_ALL_ORIGINS: bool = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
+CORS_ALLOWED_ORIGINS: list[str] = env_list("CORS_ALLOWED_ORIGINS", "")
+CORS_ALLOW_CREDENTIALS: bool = env_bool("CORS_ALLOW_CREDENTIALS", True)
