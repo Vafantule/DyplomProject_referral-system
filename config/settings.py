@@ -218,6 +218,14 @@ CELERY_TASK_TIME_LIMIT: int = env_int("CELERY_TASK_TIME_LIMIT", 30 * 60)
 # Настройки Celery beat
 CELERY_BEAT_SCHEDULER: str = "django_celery_beat.schedulers:DatabaseScheduler"
 
+CELERY_BEAT_SCHEDULE = {
+    "users-cleanup-auth-codes-every-5-min": {
+        "task": "users.tasks.cleanup_authentication_codes",
+        "schedule": 300.0,
+        "args": (),
+    },
+}
+
 # Настройки CORS
 CORS_ALLOW_ALL_ORIGINS: bool = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 CORS_ALLOWED_ORIGINS: list[str] = env_list("CORS_ALLOWED_ORIGINS", "")
