@@ -4,6 +4,7 @@ from typing import Any
 from django.test import TestCase, override_settings, Client
 
 from .models import AuthenticationCode
+from .services import request_auth_code
 
 
 @override_settings(
@@ -163,3 +164,17 @@ class UsersApiTests(TestCase):
         self.assertEqual(request_3.status_code, 400)
         payload: dict[str, Any] = request_3.json()
         self.assertIn("invite_code", payload)
+
+
+class UsersServicesTests(TestCase):
+    """
+    Юнит-тесты services.
+    """
+
+    def test_request_auth_code_creates_record(self) -> None:
+        """
+        request_auth_code должен создавать запись AuthenticationCode.
+        """
+        result = request_auth_code("89999999910")
+        self.assertEqual(result.phone, "89999999910")
+        self.assertTrue(AuthenticationCode.objects.filter(phone="89999999910", code=result.code).exists())
