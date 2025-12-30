@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Any
 from django.test import TestCase, override_settings, Client
 
-from .models import AuthenticationCode
-from .services import request_auth_code, PhoneFormatError
+from .models import AuthenticationCode, User
+from .services import request_auth_code, PhoneFormatError, verify_authentication_code
 
 
 @override_settings(
@@ -185,3 +185,14 @@ class UsersServicesTests(TestCase):
         """
         with self.assertRaises(PhoneFormatError):
             request_auth_code("xyz")
+
+    def test_verify_authentication_code_creates_user(self) -> None:
+        """
+        verify_authentication_code должен создать пользователя, если его нет.
+        """
+        result = request_auth_code("89999999901")
+        user = verify_authentication_code("89999999901", code=result.code)
+        self.assertIsInstance(user, User)
+        self.assertEqual(user.phone, "89999999901")
+        self.assertTrue(user.invite_code)
+
