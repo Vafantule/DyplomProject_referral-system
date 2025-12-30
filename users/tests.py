@@ -166,11 +166,16 @@ class UsersApiTests(TestCase):
         self.assertIn("invite_code", payload)
 
 
+@override_settings(
+    AUTH_CODE_TTL_SECONDS=60,
+    SMSAERO_USE_REAL_SENDING=False,
+    SMSAERO_DEV_MODE=True,
+    SMSAERO_STRICT_MODE=False,
+)
 class UsersServicesTests(TestCase):
     """
     Юнит-тесты services.
     """
-
     def test_request_auth_code_creates_record(self) -> None:
         """
         request_auth_code должен создавать запись AuthenticationCode.
@@ -198,8 +203,10 @@ class UsersServicesTests(TestCase):
 
     def test_verify_authentication_code_rejects_wrong_code(self) -> None:
         """
-        Неверный код должен вызывать ValueError.
+        Если телефон верный, но код неверный — ошибка "Неверный код активации".
         """
-        request_auth_code("89999999801")
-        with self.assertRaises(ValueError):
-            verify_authentication_code(phone="89999999801", code="9999")
+        phone = "89999999801"
+        result = request_auth_code(phone)
+        wrong_code = "0000" if result.code != "0000" else "1111"
+        with self.assertRaisesMessage(ValueError, "Неверный код активации"):
+            verify_authentication_code(phone="89999999801", code=wrong_code)
