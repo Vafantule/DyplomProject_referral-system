@@ -105,10 +105,10 @@ def request_auth_code(phone: str) -> RequestCodeResult:
     Создание и сохранение кода авторизации для телефона с имитацией задержки.
     """
     code: str = generate_4_digit_code()
-    validate_phone_for_smsaero(phone)
+    normalized: str = validate_phone_for_smsaero(phone)
     AuthenticationCode.objects.create(phone=phone, code=code)
     _send_auth_code_via_smsaero_strict(phone=phone, code=code)
-    return RequestCodeResult(phone=phone, normalized_phone=normalize_phone_for_smsaero(phone), code=code)
+    return RequestCodeResult(phone=phone, normalized_phone=normalized, code=code)
 
 
 def _is_code_expired(created_at) -> bool:
@@ -138,18 +138,9 @@ def verify_authentication_code(phone: str, code: str) -> User:
 
     user: User | None = User.objects.filter(phone=phone).first()
     if user is None:
-        user = User(phone=phone, invite_code="------")
+        user = User(phone=phone)
         user.set_unusable_password()
         user.save()
-
-        for _ in range(20):
-            candidate: str = generate_invite_code()
-            if not User.objects.filter(invite_code=candidate).exists():
-                user.invite_code = candidate
-                user.save(update_fields=["invite_code"])
-                break
-        else:
-            raise RuntimeError("Не удалось сгенерировать уникальный код приглашения.")
     return user
 
 
@@ -160,7 +151,7 @@ def activate_invite_code(user: User, invite_code: str) -> User:
     """
     owner: User | None = User.objects.filter(invite_code=invite_code).first()
     if owner is None:
-        raise ValueError("Пригласительный код не существует")
+        raise ValueError("Пригласительный код не существует.")
     if owner.id == user.id:
         raise ValueError("Невозможно активировать собственный пригласительный код.")
     if user.activated_invite is not None:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from rest_framework import permissions, status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -21,7 +23,7 @@ class RequestCodeView(APIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            payload: dict = serializer.save()
+            payload: dict[str, Any] = serializer.save()
         except PhoneFormatError as error:
             return Response(
                 {"detail": "invalid_phone", "error": str(error)},
@@ -46,7 +48,7 @@ class VerifyCodeView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         refresh: RefreshToken = RefreshToken.for_user(user)
-        profile_data: dict = ProfileSerializer(user).data
+        profile_data: dict[str, Any] = ProfileSerializer(user).data
         return Response(
             {
                 "refresh": str(refresh),
@@ -62,7 +64,7 @@ class ProfileView(APIView):
     Контроллер получения данных профиля текущего пользователя.
     """
     def get(self, request: Request) -> Response:
-        data: dict = ProfileSerializer(request.user).data
+        data: dict[str, Any] = ProfileSerializer(request.user).data
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -73,5 +75,6 @@ class ActivateInviteView(APIView):
     def post(self, request: Request) -> Response:
         serializer: ActivateInviteSerializer = ActivateInviteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        data: dict = ProfileSerializer(request.user).data
+        serializer.save()
+        data: dict[str, Any] = ProfileSerializer(request.user).data
         return Response(data, status=status.HTTP_200_OK)

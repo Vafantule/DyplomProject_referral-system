@@ -34,7 +34,7 @@ class SmsAeroClient:
         self.base_url: str = settings.SMSAERO_BASE_URL.rstrip("/")
         self.user: str = settings.SMSAERO_EMAIL
         self.api_key: str = settings.SMSAERO_API_KEY
-        self.sigh: str = settings.SMSAERO_SIGN
+        self.sign: str = settings.SMSAERO_SIGN
 
 
     def _request(self, method: str, path: str, parameters: dict[str, Any] | None = None) -> SmsAeroResponse:
@@ -42,7 +42,7 @@ class SmsAeroClient:
         Отправка запроса в SMS Aero и анализ стандартного конвертированного ответа.
         """
         if not self.user or not self.api_key:
-            raise SmsAeroError("Параметры SMSAERO_USER/SMSAERO_API_KEY не настроены.")
+            raise SmsAeroError("Параметры SMSAERO_EMAIL/SMSAERO_API_KEY не настроены.")
 
         url: str = f"{self.base_url}{path}"
         response = requests.request(
@@ -56,10 +56,10 @@ class SmsAeroClient:
         try:
             payload: dict[str, Any] = response.json()
         except ValueError as error:
-            raise SmsAeroError(f": {response.text}") from error
+            raise SmsAeroError(f"Ответ SMS Aero, не в формате JSON: {response.text}") from error
 
         if "success" not in payload:
-            raise SmsAeroError(f"Ответ от SMS Aero, не в формате JSON: {payload}")
+            raise SmsAeroError(f"Ответ SMS Aero без поля success: {payload}")
 
         success: bool = bool(payload.get("success"))
         data: Any = payload.get("data")
