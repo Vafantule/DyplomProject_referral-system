@@ -8,6 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from .models import AuthenticationCode
+from .sms_aero import SmsAeroClient, SmsAeroError
 
 
 @shared_task(bind=True, name="users.tasks.cleanup_authentication_codes")
@@ -21,3 +22,26 @@ def cleanup_authentication_codes(self: Any) -> dict[str, Any]:
     deleted_expired, _ = AuthenticationCode.objects.filter(used_at__isnull=True, created_at__lt=cutoff).delete()
 
     return {"deleted_used": int(deleted_used), "deleted_expired": int(deleted_expired)}
+
+
+@shared_task(bind=True, name="users.tasks.smsaero_healthcheck")
+def smsaero_healthcheck(self: Any) -> dict[str, Any]:
+    """
+    Периодическая задача healthcheck SMS Aero.
+    """
+    enabled: bool = bool(getattr(settings, "SMSAERO_HEALTHCHECK_ENABLED", True))
+    if not enabled:
+        return {"ok": True, "skipped": True, "reason": "SMSAERO_HEALTHCHECK_ENABLED is False"}
+
+    client: SmsAeroClient = SmsAeroClient()
+    try:
+        response = client.auth_check()
+        return {
+            "ok": True,
+            "provider": "smsaero",
+            "success": bool(response.success),
+            "message": response.message,
+            "data": response.data
+        }
+    except SmsAeroError as error:
+        return {"ok": False, "provider": "smsaero", "error": str(error)}

@@ -224,7 +224,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300.0,
         "args": (),
     },
+    "users-smsaero-healthcheck-every-10-min": {
+        "task": "users.tasks.smsaero_healthcheck",
+        "schedule": 600.0,
+        "args": (),
+    },
 }
+
+SMSAERO_HEALTHCHECK_ENABLED: bool = env_bool("SMSAERO_HEALTHCHECK_ENABLED", True)
 
 # Настройки CORS
 CORS_ALLOW_ALL_ORIGINS: bool = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
