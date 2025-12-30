@@ -10,6 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer, ActivateInviteSerializer
 from .services import PhoneFormatError, SmsProviderUnavailableError
+from .utils import cache_delete, profile_cache_key, cache_get, cache_set
 
 
 class RequestCodeView(APIView):
@@ -47,6 +48,9 @@ class VerifyCodeView(APIView):
         serializer: VerifyCodeSerializer = VerifyCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+
+        cache_delete(profile_cache_key(user.id))
+
         refresh: RefreshToken = RefreshToken.for_user(user)
         profile_data: dict[str, Any] = ProfileSerializer(user).data
         return Response(
@@ -64,7 +68,14 @@ class ProfileView(APIView):
     Контроллер получения данных профиля текущего пользователя.
     """
     def get(self, request: Request) -> Response:
+        user_id: int = int(request.user.id)
+        key: str = profile_cache_key(user_id)
+        cached: Any = cache_get(key)
+        if isinstance(cached, dict):
+            return Response(cached, status=status.HTTP_200_OK)
+
         data: dict[str, Any] = ProfileSerializer(request.user).data
+        cache_set(key, data, timeout=60)
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -76,5 +87,9 @@ class ActivateInviteView(APIView):
         serializer: ActivateInviteSerializer = ActivateInviteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
+        cache_delete(profile_cache_key(int(request.user.id)))
+
         data: dict[str, Any] = ProfileSerializer(request.user).data
+        cache_set(profile_cache_key(int(request.user.id)), data, timeout=60)
         return Response(data, status=status.HTTP_200_OK)
