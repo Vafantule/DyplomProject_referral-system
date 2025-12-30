@@ -201,6 +201,8 @@ CACHES: dict[str, dict[str, object]] = {
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         },
+        "KEY_PREFIX": env_str("CACHE_KEY_PREFIX", "refsys"),
+        "TIMEOUT": env_int("CACHE_DEFAULT_TIMEOUT", 300),
     }
 }
 
