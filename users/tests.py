@@ -4,7 +4,7 @@ from typing import Any
 from django.test import TestCase, override_settings, Client
 
 from .models import AuthenticationCode
-from .services import request_auth_code
+from .services import request_auth_code, PhoneFormatError
 
 
 @override_settings(
@@ -178,3 +178,10 @@ class UsersServicesTests(TestCase):
         result = request_auth_code("89999999910")
         self.assertEqual(result.phone, "89999999910")
         self.assertTrue(AuthenticationCode.objects.filter(phone="89999999910", code=result.code).exists())
+
+    def test_request_auth_code_invalid_phone_raises(self) -> None:
+        """
+        Невалидный номер должен вызвать PhoneFormatError.
+        """
+        with self.assertRaises(PhoneFormatError):
+            request_auth_code("xyz")
