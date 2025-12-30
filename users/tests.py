@@ -196,3 +196,10 @@ class UsersServicesTests(TestCase):
         self.assertEqual(user.phone, "89999999901")
         self.assertTrue(user.invite_code)
 
+    def test_verify_authentication_code_rejects_wrong_code(self) -> None:
+        """
+        Неверный код должен вызывать ValueError.
+        """
+        request_auth_code("89999999801")
+        with self.assertRaises(ValueError):
+            verify_authentication_code(phone="89999999801", code="9999")
