@@ -210,3 +210,12 @@ class UsersServicesTests(TestCase):
         wrong_code = "0000" if result.code != "0000" else "1111"
         with self.assertRaisesMessage(ValueError, "Неверный код активации"):
             verify_authentication_code(phone="89999999801", code=wrong_code)
+
+    def test_verify_authentication_code_accepts_correct_code(self) -> None:
+        """
+        Правильный код должен успешно аутентифицировать.
+        """
+        phone = "89999999701"
+        result = request_auth_code(phone)
+        user = verify_authentication_code(phone="89999999701", code=result.code)
+        self.assertEqual(user.phone, phone)
