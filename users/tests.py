@@ -5,12 +5,13 @@ from pickle import FALSE
 from typing import Any
 from unittest.mock import patch, MagicMock
 
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, override_settings, SimpleTestCase
 from django.utils import timezone
 
 from .models import AuthenticationCode, User
 from .services import (PhoneFormatError, request_auth_code,
                        verify_authentication_code)
+from .sms_aero import SmsAeroClient, SmsAeroResponse
 from .tasks import cleanup_authentication_codes, smsaero_healthcheck
 
 
@@ -310,7 +311,7 @@ class UsersTasksTests(TestCase):
         """
         smsaero_healthcheck должен возвращать ok=True при успешном auth_check().
         """
-        fake_response = MagicMock()
+        fake_response:MagicMock = MagicMock()
         fake_response.success = True
         fake_response.message = "OK"
         fake_response.data = {"balance": 50}
@@ -351,3 +352,39 @@ class UsersTasksTests(TestCase):
 
         client_instance.auth_check.assert_called_once()
         cache_set_mock.assert_called()
+
+
+@override_settings(
+    SMSAERO_BASE_URL="https://example.test/v2",
+    SMSAERO_EMAIL="tests@example.com",
+    SMSAERO_API_KEY="test-key",
+    SMSAERO_SIGN="TEST"
+)
+class SmsAeroClientTests(SimpleTestCase):
+    """
+Ю   нит-тесты клиента SmsAeroClient.
+    """
+    def test__request_success_returns_response_envelope(self) -> None:
+        """
+        _request: при success=True и response.ok=True должен вернуть SmsAeroResponse.
+        """
+        fake_http_response: MagicMock = MagicMock()
+        fake_http_response.ok = True
+        fake_http_response.status_code = 200
+        fake_http_response.text = "{'success': true}"
+        fake_http_response.json.return_value = {
+            "success": True,
+            "data": {"ping": "pong"},
+            "message": "OK"
+        }
+
+        with patch("users.sms_aero.requests.request", return_value=fake_http_response) as request_mock:
+            client: SmsAeroClient = SmsAeroClient()
+            result: SmsAeroResponse = client._request("GET", "/auth", parameters=None)
+
+        request_mock.assert_called_once()
+        self.assertTrue(result.success)
+        self.assertEqual(result.data, {"ping": "pong"})
+        self.assertEqual(result.message, "OK")
+        self.assertIn("success", result.raw_json)
+
