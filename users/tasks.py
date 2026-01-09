@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from .models import AuthenticationCode
 from .sms_aero import SmsAeroClient, SmsAeroError
+from .utils import cache_set, smsaero_health_cache_key
 
 
 @shared_task(bind=True, name="users.tasks.cleanup_authentication_codes")
@@ -31,17 +32,23 @@ def smsaero_healthcheck(self: Any) -> dict[str, Any]:
     """
     enabled: bool = bool(getattr(settings, "SMSAERO_HEALTHCHECK_ENABLED", True))
     if not enabled:
-        return {"ok": True, "skipped": True, "reason": "SMSAERO_HEALTHCHECK_ENABLED is False"}
+        result: dict[str, Any] =  {"ok": True, "skipped": True, "reason": "SMSAERO_HEALTHCHECK_ENABLED is False"}
+        cache_set(smsaero_health_cache_key(),result, timeout=3600)
+        return result
 
     client: SmsAeroClient = SmsAeroClient()
     try:
         response = client.auth_check()
-        return {
+        result = {
             "ok": True,
             "provider": "smsaero",
             "success": bool(response.success),
             "message": response.message,
             "data": response.data
         }
+        cache_set(smsaero_health_cache_key(), result, timeout=600)
+        return result
     except SmsAeroError as error:
-        return {"ok": False, "provider": "smsaero", "error": str(error)}
+        result = {"ok": False, "provider": "smsaero", "error": str(error)}
+        cache_set(smsaero_health_cache_key(), result, timeout=600)
+        return result
