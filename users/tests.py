@@ -409,3 +409,25 @@ class SmsAeroClientTests(SimpleTestCase):
 
         request_method_mock.assert_called_once_with(method="GET", path="/auth", parameters=None)
         self.assertTrue(result, expected)
+
+    def test_send_sms_returns_id_when_data_id_dict(self) -> None:
+        """
+        send_sms: если response.data — dict с ключом id, должен вернуть int(id).
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        fake_response: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data={"id": 21},
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": {"id": 21},
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
+            message_id: int = client.send_sms(number="899900000100", text="hello")
+
+        request_method_mock.assert_called_once()
+        self.assertEqual(message_id, 21)
