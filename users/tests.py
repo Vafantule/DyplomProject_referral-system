@@ -388,3 +388,24 @@ class SmsAeroClientTests(SimpleTestCase):
         self.assertEqual(result.message, "OK")
         self.assertIn("success", result.raw_json)
 
+    def test_auth_check_calls__request_with_auth_path(self) -> None:
+        """
+        auth_check: должен вызывать _request с методом GET и путём /auth.
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        expected: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data={"ok": 2},
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": {"ok": 2},
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=expected) as request_method_mock:
+            result: SmsAeroResponse = client.auth_check()
+
+        request_method_mock.assert_called_once_with(method="GET", path="/auth", parameters=None)
+        self.assertTrue(result, expected)
