@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pickle import FALSE
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
@@ -304,4 +304,29 @@ class UsersTasksTests(TestCase):
         self.assertTrue(result["skipped"])
         self.assertIn("reason", result)
 
+        cache_set_mock.assert_called()
+
+    def test_smsaero_healthcheck_success(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать ok=True при успешном auth_check().
+        """
+        fake_response = MagicMock()
+        fake_response.success = True
+        fake_response.message = "OK"
+        fake_response.data = {"balance": 50}
+
+        with patch("users.tasks.SmsAeroClient") as client_cls_mock:
+            client_instance = client_cls_mock.return_value
+            client_instance.auth_check.return_value = fake_response
+
+            with patch("users.tasks.cache_set") as cache_set_mock:
+                result: dict[str, Any] = smsaero_healthcheck()
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["provider"], "smsaero")
+        self.assertTrue(result["success"])
+        self.assertEqual(result["message"], "OK")
+        self.assertEqual(result["data"], {"balance": 50})
+
+        client_instance.auth_check.assert_called_once()
         cache_set_mock.assert_called()
