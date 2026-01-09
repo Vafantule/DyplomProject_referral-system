@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from pickle import FALSE
 from typing import Any
+from unittest.mock import patch
 
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
@@ -9,7 +11,7 @@ from django.utils import timezone
 from .models import AuthenticationCode, User
 from .services import (PhoneFormatError, request_auth_code,
                        verify_authentication_code)
-from .tasks import cleanup_authentication_codes
+from .tasks import cleanup_authentication_codes, smsaero_healthcheck
 
 
 @override_settings(
@@ -290,3 +292,16 @@ class UsersTasksTests(TestCase):
 
         remaining = list(AuthenticationCode.objects.values_list("phone", flat=True))
         self.assertEqual(remaining, ["89999999301"])
+
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=False)
+    def test_smsaero_healthcheck_skipped_when_disabled(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать skipped=True, если SMSAERO_HEALTHCHECK_ENABLED=False.
+        """
+        with patch("users.tasks.cache_set") as cache_set_mock:
+            result: dict[str, Any] = smsaero_healthcheck()
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["skipped"])
+        self.assertIn("reason", result)
+
+        cache_set_mock.assert_called()
