@@ -80,7 +80,7 @@ class SmsAeroClient:
         Отправка одного SMS-сообщения через /sms/send и
         получение идентификатора сообщения от провайдера.
         """
-        parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sigh}
+        parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sign}
 
         # Тестовый запрос для проверки работы.
         # response: SmsAeroResponse = self._request(method="GET", path="/sms/testsend", parameters=parameters)
