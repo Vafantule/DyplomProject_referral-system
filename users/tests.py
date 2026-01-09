@@ -371,7 +371,7 @@ class SmsAeroClientTests(SimpleTestCase):
         fake_http_response: MagicMock = MagicMock()
         fake_http_response.ok = True
         fake_http_response.status_code = 200
-        fake_http_response.text = "{'success': true}"
+        fake_http_response.text = '{"success": true}'
         fake_http_response.json.return_value = {
             "success": True,
             "data": {"ping": "pong"},
@@ -408,7 +408,7 @@ class SmsAeroClientTests(SimpleTestCase):
             result: SmsAeroResponse = client.auth_check()
 
         request_method_mock.assert_called_once_with(method="GET", path="/auth", parameters=None)
-        self.assertTrue(result, expected)
+        self.assertEqual(result, expected)
 
     def test_send_sms_returns_id_when_data_id_dict(self) -> None:
         """
@@ -427,9 +427,13 @@ class SmsAeroClientTests(SimpleTestCase):
         )
 
         with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
-            message_id: int = client.send_sms(number="899900000100", text="hello")
+            message_id: int = client.send_sms(number="89990000100", text="hello")
 
-        request_method_mock.assert_called_once()
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/send",
+            parameters={"number": "89990000100", "text": "hello", "sign": "TEST"}
+        )
         self.assertEqual(message_id, 21)
 
     def test_sms_status_returns_dict_data(self) -> None:
@@ -451,7 +455,11 @@ class SmsAeroClientTests(SimpleTestCase):
 
         with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
             result: dict[str, Any] = client.sms_status(message_id=77)
-        request_method_mock.assert_called_once()
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/status",
+            parameters={"id": 77},
+        )
         self.assertEqual(result, status_payload)
 
     def test_sms_list_returns_data_as_is(self) -> None:
@@ -473,5 +481,9 @@ class SmsAeroClientTests(SimpleTestCase):
 
         with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
             result: Any = client.sms_list(page=2)
-        request_method_mock.assert_called_once()
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/list",
+            parameters={"page": 2},
+        )
         self.assertEqual(result, list_payload)
