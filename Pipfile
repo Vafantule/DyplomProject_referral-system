@@ -1,0 +1,37 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+django = "*"
+psycopg2-binary = "*"
+python-dotenv = "*"
+black = "*"
+celery = "*"
+coverage = "*"
+django-celery-beat = "*"
+djangorestframework = "*"
+djangorestframework-simplejwt = "*"
+dotenv = "*"
+eventlet = "*"
+flake8 = "*"
+mypy = "*"
+mypy-extensions = "*"
+openpyxl = "*"
+pandas = "*"
+pillow = "*"
+python-crontab = "*"
+isort = "*"
+django-cors-headers = "*"
+django-redis = "*"
+redis = "*"
+requests = "*"
+drf-spectacular = "*"
+pytest-django = "*"
+pytest = "*"
+
+[dev-packages]
+
+[requires]
+python_version = "3.13"

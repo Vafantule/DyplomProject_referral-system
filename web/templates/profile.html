@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if error %}
+    <div class="alert alert-danger" role="alert">
+      <div class="fw-semibold mb-2">Ошибка</div>
+      <pre class="mb-0 small">{{ error }}</pre>
+    </div>
+  {% endif %}
+  <h2 class="h5 mb-3">Профиль</h2>
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-body">
+          <div class="mb-2 text-muted small">Телефон</div>
+          <div class="fs-5 fw-semibold">{{ profile.phone }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="mb-2 text-muted small">Мой пригласительный код</div>
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="fs-5 fw-semibold" id="myInvite">{{ profile.invite_code }}</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="copyMyInvite">Копировать</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="mb-2 text-muted small">Активированный пригласительный код</div>
+          {% if profile.activated_invite_code %}
+            <div class="fs-5 fw-semibold">{{ profile.activated_invite_code }}</div>
+            <div class="text-success small mt-1">Активирован</div>
+          {% else %}
+            <div class="text-muted">Не активирован</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card">
+        <div class="card-body">
+          <h3 class="h6">Активировать чужой пригласительный код</h3>
+          <p class="text-muted small mb-3">Можно активировать только один раз.</p>
+          <form method="post" action="{% url 'web:ui-profile' %}" class="row g-2 needs-validation" novalidate>
+            {% csrf_token %}
+            <div class="col-12 col-md-8">
+              <input name="invite_code" class="form-control" maxlength="6" placeholder="ABC123" required>
+              <div class="invalid-feedback">Введите 6-значный код.</div>
+            </div>
+            <div class="col-12 col-md-4">
+              <button type="submit" class="btn btn-primary w-100">Активировать</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card">
+        <div class="card-body">
+          <h3 class="h6 mb-3">Пользователи, активировавшие мой код</h3>
+          {% if profile.referrals and profile.referrals|length > 0 %}
+            <ul class="list-group">
+              {% for phone in profile.referrals %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span>{{ phone }}</span>
+                  <span class="badge text-bg-secondary">ref</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="text-muted">Пока никто не использовал ваш пригласительный код.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('copyMyInvite')?.addEventListener('click', async () => {
+      const text = document.getElementById('myInvite')?.innerText || '';
+      await navigator.clipboard.writeText(text);
+    });
+    (() => {
+      'use strict';
+      const forms = document.querySelectorAll('.needs-validation');
+      Array.from(forms).forEach(form => {
+        form.addEventListener('submit', event => {
+          if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          form.classList.add('was-validated');
+        }, false);
+      });
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,232 @@
+from __future__ import annotations
+
+from typing import Any
+from django.test import TestCase, override_settings, Client
+from django.utils import timezone
+
+from .models import AuthenticationCode, User
+from .services import request_auth_code, PhoneFormatError, verify_authentication_code
+
+
+@override_settings(
+    SMSAERO_USE_REAL_SENDING=False,
+    SMSAERO_DEV_MODE=True,
+    SMSAERO_STRICT_MODE=False,
+    DEBUG=True,
+    RETURN_DEBUG_AUTH_CODE=True,
+    AUTH_CODE_TTL_SECONDS=300
+)
+class UsersApiTests(TestCase):
+    """
+    Тестирование API.
+    """
+    def setUp(self) -> None:
+        self.client_http: Client = Client()
+
+    def test_request_code_returns_debug_code_in_dev(self) -> None:
+        """
+        request-code должен вернуть debug_code при включенном RETURN_DEBUG_AUTH_CODE.
+        """
+        url: str = "/api/auth/request-code/"
+        response: Any = self.client_http.post(url, data={"phone": 79999999998}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+
+        payload: dict[str, Any] = response.json()
+        self.assertEqual(payload.get("detail"), "code_sent")
+        self.assertTrue(payload.get("debug_code"))
+        self.assertTrue(AuthenticationCode.objects.filter(phone="79999999998").exists())
+
+    def test_verify_code_returns_tokens(self) -> None:
+        """
+        verify-code должен вернуть refresh/access при корректном коде.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999997"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999997", "code": code},
+            content_type="application/json"
+        )
+        self.assertEqual(request_2.status_code, 200)
+
+        payload: dict[str, Any] = request_2.json()
+        self.assertTrue(payload.get("access"))
+        self.assertTrue(payload.get("refresh"))
+        self.assertEqual(payload["user"]["phone"], "+79999999997")
+
+    def test_profile_requires_jwt(self) -> None:
+        """
+        Профиль без JWT должен вернуть 401.
+        """
+        request = self.client_http.get("/api/profile/")
+        self.assertEqual(request.status_code, 401)
+
+    def test_profile_with_jtw_returns_user_data(self) -> None:
+        """
+        Профиль с JWT должен вернуть данные пользователя.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999996"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999996", "code": code},
+            content_type="application/json"
+        )
+        access: str = request_2.json()["access"]
+
+        request_3 = self.client_http.get("/api/profile/", HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(request_3.status_code, 200)
+
+        profile: dict[str, Any] = request_3.json()
+        self.assertEqual(profile["phone"], "+79999999996")
+        self.assertTrue(profile["invite_code"])
+
+    def test_activate_invite_code_success(self) -> None:
+        """
+        Пользователь B должен суметь активировать invite_code пользователя A.
+        """
+        request_user_a_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999995"},
+            content_type="application/json"
+        )
+        code_user_a: str = request_user_a_1.json()["debug_code"]
+        request_user_a_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999995", "code": code_user_a},
+            content_type="application/json"
+        )
+        access_user_a: str = request_user_a_2.json()["access"]
+        invite_user_a: str = request_user_a_2.json()["user"]["invite_code"]
+
+        request_user_b_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999994"},
+            content_type="application/json"
+        )
+        code_user_b: str = request_user_b_1.json()["debug_code"]
+        request_user_b_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999994", "code": code_user_b},
+            content_type="application/json"
+        )
+        access_user_b: str = request_user_b_2.json()["access"]
+
+        request_activate = self.client_http.post(
+            "/api/profile/activate-invite/",
+            data={"invite_code": invite_user_a},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {access_user_b}"
+        )
+        self.assertEqual(request_activate.status_code, 200)
+        profile_user_b: dict[str, Any] = request_activate.json()
+        self.assertEqual(profile_user_b["activated_invite_code"], invite_user_a)
+
+        request_profile_user_a = self.client_http.get(
+            "/api/profile/",
+            HTTP_AUTHORIZATION=f"Bearer {access_user_a}"
+        )
+        self.assertEqual(request_profile_user_a.status_code, 200)
+        profile_user_a: dict[str, Any] = request_profile_user_a.json()
+        self.assertIn("+79999999994", profile_user_a["referrals"])
+
+    def test_activate_invite_code_rejects_self(self) -> None:
+        """
+        Нельзя активировать собственный invite_code.
+        """
+        request_1 = self.client_http.post(
+            "/api/auth/request-code/",
+            data={"phone": "+79999999993"},
+            content_type="application/json"
+        )
+        code: str = request_1.json()["debug_code"]
+        request_2 = self.client_http.post(
+            "/api/auth/verify-code/",
+            data={"phone": "+79999999993", "code": code},
+            content_type="application/json"
+        )
+        access: str = request_2.json()["access"]
+        invite: str = request_2.json()["user"]["invite_code"]
+
+        request_3 = self.client_http.post(
+            "/api/profile/activate-invite/",
+            data={"invite_code": invite},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {access}"
+        )
+        self.assertEqual(request_3.status_code, 400)
+        payload: dict[str, Any] = request_3.json()
+        self.assertIn("invite_code", payload)
+
+
+@override_settings(
+    AUTH_CODE_TTL_SECONDS=60,
+    SMSAERO_USE_REAL_SENDING=False,
+    SMSAERO_DEV_MODE=True,
+    SMSAERO_STRICT_MODE=False,
+)
+class UsersServicesTests(TestCase):
+    """
+    Юнит-тесты services.
+    """
+    def test_request_auth_code_creates_record(self) -> None:
+        """
+        request_auth_code должен создавать запись AuthenticationCode.
+        """
+        result = request_auth_code("89999999910")
+        self.assertEqual(result.phone, "89999999910")
+        self.assertTrue(AuthenticationCode.objects.filter(phone="89999999910", code=result.code).exists())
+
+    def test_request_auth_code_invalid_phone_raises(self) -> None:
+        """
+        Невалидный номер должен вызвать PhoneFormatError.
+        """
+        with self.assertRaises(PhoneFormatError):
+            request_auth_code("xyz")
+
+    def test_verify_authentication_code_creates_user(self) -> None:
+        """
+        verify_authentication_code должен создать пользователя, если его нет.
+        """
+        result = request_auth_code("89999999901")
+        user = verify_authentication_code("89999999901", code=result.code)
+        self.assertIsInstance(user, User)
+        self.assertEqual(user.phone, "89999999901")
+        self.assertTrue(user.invite_code)
+
+    def test_verify_authentication_code_rejects_wrong_code(self) -> None:
+        """
+        Если телефон верный, но код неверный — ошибка "Неверный код активации".
+        """
+        phone = "89999999801"
+        result = request_auth_code(phone)
+        wrong_code = "0000" if result.code != "0000" else "1111"
+        with self.assertRaisesMessage(ValueError, "Неверный код активации"):
+            verify_authentication_code(phone="89999999801", code=wrong_code)
+
+    def test_verify_authentication_code_accepts_correct_code(self) -> None:
+        """
+        Правильный код должен успешно аутентифицировать.
+        """
+        phone = "89999999701"
+        result = request_auth_code(phone)
+        user = verify_authentication_code(phone="89999999701", code=result.code)
+        self.assertEqual(user.phone, phone)
+
+    @override_settings(AUTH_CODE_TTL_SECONDS=1)
+    def test_verify_authentication_code_rejects_expired_code_strict(self) -> None:
+        """Если код существует, но просрочен — ошибка 'Код активации истек'."""
+        phone = "89999999601"
+        AuthenticationCode.objects.create(phone=phone, code="9876")
+        AuthenticationCode.objects.filter(phone=phone, code="9876").update(
+            created_at=timezone.now() - timezone.timedelta(seconds=5))
+        with self.assertRaisesMessage(ValueError, "Код активации истек"):
+            verify_authentication_code(phone=phone, code="9876")
