@@ -431,3 +431,25 @@ class SmsAeroClientTests(SimpleTestCase):
 
         request_method_mock.assert_called_once()
         self.assertEqual(message_id, 21)
+
+    def test_sms_status_returns_dict_data(self) -> None:
+        """
+        sms_status: если response.data — dict, должен вернуть этот dict.
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        status_payload: dict[str, Any] = {"id": 77, "status": "delivered"}
+        fake_response: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data=status_payload,
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": status_payload,
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
+            result: dict[str, Any] = client.sms_status(message_id=77)
+        request_method_mock.assert_called_once()
+        self.assertEqual(result, status_payload)
