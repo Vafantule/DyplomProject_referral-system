@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .apps import WebConfig
-from .views import RequestCodePageView, VerifyCodePageView, ProfilePageView
+from .views import ProfilePageView, RequestCodePageView, VerifyCodePageView
 
 app_name = WebConfig.name
 

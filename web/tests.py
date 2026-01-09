@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from http.client import responses
 from typing import Any
 from unittest.mock import patch
 
@@ -22,7 +21,6 @@ class WebViewTests(TestCase):
         """
         response: Any = self.client.get(reverse("web:ui-request-code"))
         self.assertEqual(response.status_code, 200)
-
 
     @patch("web.views.APIClient.post")
     def test_request_code_post_success_sets_session_and_redirects(self, mock_post: Any) -> None:
@@ -111,8 +109,14 @@ class WebViewTests(TestCase):
         session = self.client.session
         session["access"] = "token"
         session.save()
-        mock_post.return_value = FakeDRFResponse(status_code=400, data={"nor_field_errors": ["Пригласительный код не существует"]})
-        mock_get.return_value = FakeDRFResponse(status_code=200, data={"phone": "9999999999", "invite_code": "XYZ987"})
+        mock_post.return_value = FakeDRFResponse(
+            status_code=400,
+            data={"nor_field_errors": ["Пригласительный код не существует"]}
+        )
+        mock_get.return_value = FakeDRFResponse(
+            status_code=200,
+            data={"phone": "9999999999", "invite_code": "XYZ987"}
+        )
         response: Any = self.client.post(reverse("web:ui-profile"), data={"invite_code": "POETRY"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Пригласительный код не существует")

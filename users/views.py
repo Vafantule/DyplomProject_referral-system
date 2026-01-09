@@ -8,9 +8,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer, ActivateInviteSerializer
+from .serializers import (ActivateInviteSerializer, ProfileSerializer,
+                          RequestCodeSerializer, VerifyCodeSerializer)
 from .services import PhoneFormatError, SmsProviderUnavailableError
-from .utils import cache_delete, profile_cache_key, cache_get, cache_set
+from .utils import cache_delete, cache_get, cache_set, profile_cache_key
 
 
 class RequestCodeView(APIView):
@@ -84,7 +85,10 @@ class ActivateInviteView(APIView):
     Контроллер активации одного пригласительного кода для текущего пользователя.
     """
     def post(self, request: Request) -> Response:
-        serializer: ActivateInviteSerializer = ActivateInviteSerializer(data=request.data, context={"request": request})
+        serializer: ActivateInviteSerializer = ActivateInviteSerializer(
+            data=request.data,
+            context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
 

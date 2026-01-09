@@ -18,6 +18,7 @@ env_filename: str = ENV_FILE_BY_NAME.get(ENV, ".env")
 load_dotenv(BASE_DIR / env_filename, override=True)
 load_dotenv(BASE_DIR / ".env", override=False)
 
+
 # Хелперы парсинга env
 def env_str(name: str, default: str = "") -> str:
     """
@@ -52,6 +53,7 @@ def env_bool(name: str, default: bool = False) -> bool:
     """
     value: str = str(os.getenv(name, str(default)))
     return value.strip().lower() in ("1", "true", "yes", "y", "on")
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY: str = env_str("SECRET_KEY", "insecure-dev-key")
@@ -142,7 +144,7 @@ STATIC_URL: str = "/static/"
 STATIC_ROOT: str = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS: list[str] = []
 
-MEDIA_URL: str= '/media/'
+MEDIA_URL: str = '/media/'
 MEDIA_ROOT: str = os.path.join(BASE_DIR, "media")
 
 # Default primary key field type

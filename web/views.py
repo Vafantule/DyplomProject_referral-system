@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import redirect, render
 from django.views import View
 from rest_framework.test import APIClient
 
@@ -113,7 +113,6 @@ class ProfilePageView(View):
         client: APIClient = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         return client
-
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """

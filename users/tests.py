@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from typing import Any
-from django.test import TestCase, override_settings, Client
+
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from .models import AuthenticationCode, User
-from .services import request_auth_code, PhoneFormatError, verify_authentication_code
+from .services import (PhoneFormatError, request_auth_code,
+                       verify_authentication_code)
 
 
 @override_settings(

@@ -32,8 +32,8 @@ def smsaero_healthcheck(self: Any) -> dict[str, Any]:
     """
     enabled: bool = bool(getattr(settings, "SMSAERO_HEALTHCHECK_ENABLED", True))
     if not enabled:
-        result: dict[str, Any] =  {"ok": True, "skipped": True, "reason": "SMSAERO_HEALTHCHECK_ENABLED is False"}
-        cache_set(smsaero_health_cache_key(),result, timeout=3600)
+        result: dict[str, Any] = {"ok": True, "skipped": True, "reason": "SMSAERO_HEALTHCHECK_ENABLED is False"}
+        cache_set(smsaero_health_cache_key(), result, timeout=3600)
         return result
 
     client: SmsAeroClient = SmsAeroClient()
