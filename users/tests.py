@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from pickle import FALSE
 from typing import Any
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
-from django.test import Client, TestCase, override_settings, SimpleTestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from .models import AuthenticationCode, User
@@ -311,7 +310,7 @@ class UsersTasksTests(TestCase):
         """
         smsaero_healthcheck должен возвращать ok=True при успешном auth_check().
         """
-        fake_response:MagicMock = MagicMock()
+        fake_response: MagicMock = MagicMock()
         fake_response.success = True
         fake_response.message = "OK"
         fake_response.data = {"balance": 50}
