@@ -330,3 +330,24 @@ class UsersTasksTests(TestCase):
 
         client_instance.auth_check.assert_called_once()
         cache_set_mock.assert_called()
+
+    def test_smsaero_healthcheck_error(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать ok=False при SmsAeroError.
+        """
+        from .sms_aero import SmsAeroError
+
+        with patch("users.tasks.SmsAeroClient") as client_cls_mock:
+            client_instance = client_cls_mock.return_value
+            client_instance.auth_check.side_effect = SmsAeroError("boop")
+
+            with patch("users.tasks.cache_set") as cache_set_mock:
+                result: dict[str, Any] = smsaero_healthcheck()
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["provider"], "smsaero")
+        self.assertIn("error", result)
+        self.assertEqual(result["error"], "boop")
+
+        client_instance.auth_check.assert_called_once()
+        cache_set_mock.assert_called()
