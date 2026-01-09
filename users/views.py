@@ -45,7 +45,7 @@ class VerifyCodeView(APIView):
     Контроллер проверки кода авторизации и выдачи JWT-токена.
     """
     permission_classes = [permissions.AllowAny]
-    serializer_class  = VerifyCodeSerializer
+    serializer_class = VerifyCodeSerializer
 
     def post(self, request: Request) -> Response:
         serializer: VerifyCodeSerializer = self.serializer_class(data=request.data)

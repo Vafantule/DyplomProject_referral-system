@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from django.test import Client, TestCase, override_settings
@@ -8,6 +9,7 @@ from django.utils import timezone
 from .models import AuthenticationCode, User
 from .services import (PhoneFormatError, request_auth_code,
                        verify_authentication_code)
+from .tasks import cleanup_authentication_codes
 
 
 @override_settings(
@@ -16,7 +18,13 @@ from .services import (PhoneFormatError, request_auth_code,
     SMSAERO_STRICT_MODE=False,
     DEBUG=True,
     RETURN_DEBUG_AUTH_CODE=True,
-    AUTH_CODE_TTL_SECONDS=300
+    AUTH_CODE_TTL_SECONDS=300,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
 )
 class UsersApiTests(TestCase):
     """
@@ -174,6 +182,12 @@ class UsersApiTests(TestCase):
     SMSAERO_USE_REAL_SENDING=False,
     SMSAERO_DEV_MODE=True,
     SMSAERO_STRICT_MODE=False,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
 )
 class UsersServicesTests(TestCase):
     """
@@ -232,3 +246,47 @@ class UsersServicesTests(TestCase):
             created_at=timezone.now() - timezone.timedelta(seconds=5))
         with self.assertRaisesMessage(ValueError, "Код активации истек"):
             verify_authentication_code(phone=phone, code="9876")
+
+
+@override_settings(
+    AUTH_CODE_TTL_SECONDS=60,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
+)
+class UsersTasksTests(TestCase):
+    """
+    Юнит-тесты задач Celery.
+    """
+    def test_cleanup_authentication_codes_deletes_used_and_expired(self) -> None:
+        """
+        cleanup_authentication_codes удаляет просроченные записи.
+        """
+        now = timezone.now()
+        AuthenticationCode.objects.create(
+            phone="89999999501",
+            code="2222",
+            used_at=now
+        )
+        expired = AuthenticationCode.objects.create(
+            phone="89999999401",
+            code="3333",
+            used_at=None
+        )
+        AuthenticationCode.objects.filter(pk=expired.pk).update(
+            created_at=now - timedelta(seconds=3600)
+        )
+        AuthenticationCode.objects.create(
+            phone="89999999301",
+            code="4444",
+            used_at=None
+        )
+        result: dict[str, Any] = cleanup_authentication_codes()
+        self.assertEqual(result["deleted_used"], 1)
+        self.assertEqual(result["deleted_expired"], 1)
+
+        remaining = list(AuthenticationCode.objects.values_list("phone", flat=True))
+        self.assertEqual(remaining, ["89999999301"])
