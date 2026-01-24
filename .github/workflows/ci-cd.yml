@@ -186,8 +186,8 @@ jobs:
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.4
-        env:
-          APP_IMAGE: ${{ env.APP_IMAGE }}
+#        env:
+#          APP_IMAGE: ${{ env.APP_IMAGE }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -203,10 +203,10 @@ jobs:
             EOF
             chmod 600 .env
             
-            echo "APP_IMAGE=${APP_IMAGE}" > .deploy.env
+            echo "APP_IMAGE=${{ env.APP_IMAGE }}" > .deploy.env
             chmod 600 .deploy.env
-            
-            echo "APP_IMAGE is: ${APP_IMAGE}"
+
+            echo "APP_IMAGE is: ${{ env.APP_IMAGE }}"
             cat .deploy.env
             
             APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env config | sed -n '1,220p'
