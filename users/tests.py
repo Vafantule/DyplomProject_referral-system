@@ -286,7 +286,7 @@ class UsersTasksTests(TestCase):
             code="4444",
             used_at=None
         )
-        result: dict[str, Any] = cleanup_authentication_codes()
+        result: dict[str, Any] = cleanup_authentication_codes.run()
         self.assertEqual(result["deleted_used"], 1)
         self.assertEqual(result["deleted_expired"], 1)
 
@@ -299,7 +299,7 @@ class UsersTasksTests(TestCase):
         smsaero_healthcheck должен возвращать skipped=True, если SMSAERO_HEALTHCHECK_ENABLED=False.
         """
         with patch("users.tasks.cache_set") as cache_set_mock:
-            result: dict[str, Any] = smsaero_healthcheck()
+            result: dict[str, Any] = smsaero_healthcheck.run()
         self.assertTrue(result["ok"])
         self.assertTrue(result["skipped"])
         self.assertIn("reason", result)
@@ -320,7 +320,7 @@ class UsersTasksTests(TestCase):
             client_instance.auth_check.return_value = fake_response
 
             with patch("users.tasks.cache_set") as cache_set_mock:
-                result: dict[str, Any] = smsaero_healthcheck()
+                result: dict[str, Any] = smsaero_healthcheck.run()
 
         self.assertTrue(result["ok"])
         self.assertEqual(result["provider"], "smsaero")
@@ -342,7 +342,7 @@ class UsersTasksTests(TestCase):
             client_instance.auth_check.side_effect = SmsAeroError("boop")
 
             with patch("users.tasks.cache_set") as cache_set_mock:
-                result: dict[str, Any] = smsaero_healthcheck()
+                result: dict[str, Any] = smsaero_healthcheck.run()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["provider"], "smsaero")
