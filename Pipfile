@@ -30,6 +30,8 @@ requests = "*"
 drf-spectacular = "*"
 pytest-django = "*"
 pytest = "*"
+gunicorn = "*"
+exceptiongroup = "*"
 
 [dev-packages]
 

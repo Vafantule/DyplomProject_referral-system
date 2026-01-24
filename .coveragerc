@@ -5,3 +5,4 @@ omit =
     */asgi.py
     */wsgi.py
     */settings.py
+    */tests.py

@@ -2,13 +2,12 @@
 **
 
 # Нужные файлы/директории для сборки
-!
-!
+!config
+!web
 !users
 !manage.py
-!requirements.txt
-!pyproject.toml
-!poetry.lock
+!Pipfile
+!Pipfile.lock
 !mypy.ini
 !.flake8
 !.coveragerc
