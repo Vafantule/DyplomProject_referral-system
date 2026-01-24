@@ -209,13 +209,13 @@ jobs:
             echo "APP_IMAGE is: ${{ env.APP_IMAGE }}"
             cat .deploy.env
             
-            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env config | sed -n '1,220p'
-            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env pull web celery celery-beat
-            
+            docker compose --env-file .deploy.env config | sed -n '1,220p'
+            docker compose --env-file .deploy.env pull web celery celery-beat
+          
             docker compose build nginx
-            
-            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env up -d
-            
+          
+            docker compose --env-file .deploy.env up -d
+          
             sleep 5
             docker compose ps
             
