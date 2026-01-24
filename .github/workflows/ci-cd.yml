@@ -230,5 +230,9 @@ jobs:
           port: ${{ secrets.SSH_PORT || 22 }}
           script: |
             set -e
-            cd ${{ secrets.REMOTE_PATH }}/referral-system || exit 1
+            cd "${{ secrets.REMOTE_PATH }}/referral-system" || exit 1
+
+            export APP_IMAGE="${{ env.APP_IMAGE }}"
+            echo "APP_IMAGE=${APP_IMAGE}"
+
             docker compose ps
