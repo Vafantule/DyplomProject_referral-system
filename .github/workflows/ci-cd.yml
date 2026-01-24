@@ -55,9 +55,8 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-          cache: "pip"
 
-      - name: Install dependencies
+      - name: Install pipenv
         run: |
           python -m pip install --upgrade pip
           pip install pipenv
@@ -150,7 +149,7 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v6
-#
+
       - name: Verify ENV_FILE presence
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
