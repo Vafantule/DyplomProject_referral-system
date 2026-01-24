@@ -195,6 +195,7 @@ jobs:
           port: ${{ secrets.SSH_PORT || 22 }}
           script: |
             set -e
+            mkdir -p "${{ secrets.REMOTE_PATH }}/referral-system"
             cd "${{ secrets.REMOTE_PATH }}/referral-system"
             
             cat > .env <<'EOF'
@@ -205,10 +206,9 @@ jobs:
             echo "APP_IMAGE=${APP_IMAGE}" > .deploy.env
             chmod 600 .deploy.env
 
-            docker compose pull || true
-            APP_IMAGE=${APP_IMAGE} docker compose --env-file .deploy.env pull
-            APP_IMAGE=${APP_IMAGE} docker compose --env-file .deploy.env up -d
-            
+            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env pull
+            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env up -d
+
             sleep 5
             docker compose ps
             
