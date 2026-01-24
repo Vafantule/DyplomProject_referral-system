@@ -197,24 +197,21 @@ jobs:
             set -e
             mkdir -p "${{ secrets.REMOTE_PATH }}/referral-system"
             cd "${{ secrets.REMOTE_PATH }}/referral-system"
-            
+          
             cat > .env <<'EOF'
             ${{ secrets.ENV_FILE }}
             EOF
             chmod 600 .env
-            
-            echo "APP_IMAGE=${{ env.APP_IMAGE }}" > .deploy.env
-            chmod 600 .deploy.env
-
-            echo "APP_IMAGE is: ${{ env.APP_IMAGE }}"
-            cat .deploy.env
-            
-            docker compose --env-file .deploy.env config | sed -n '1,220p'
-            docker compose --env-file .deploy.env pull web celery celery-beat
           
+            export APP_IMAGE="${{ env.APP_IMAGE }}"
+            echo "APP_IMAGE=${APP_IMAGE}"
+          
+            docker compose config | sed -n '1,220p'
+          
+            docker compose pull web celery celery-beat
             docker compose build nginx
           
-            docker compose --env-file .deploy.env up -d
+            docker compose up -d
           
             sleep 5
             docker compose ps
