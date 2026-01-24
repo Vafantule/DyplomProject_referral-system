@@ -59,11 +59,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         null=True,
         related_name="referrals",
-        verbose_name = "Владелец активированного кода"
+        verbose_name="Владелец активированного кода"
     )
-    is_staff: models.BooleanField = models.BooleanField(default=False, verbose_name = "Администрирование")
-    is_active: models.BooleanField = models.BooleanField(default=True, verbose_name = "Активный")
-    date_joined: models.DateTimeField = models.DateTimeField(default=timezone.now, verbose_name = "Дата регистрации")
+    is_staff: models.BooleanField = models.BooleanField(default=False, verbose_name="Администрирование")
+    is_active: models.BooleanField = models.BooleanField(default=True, verbose_name="Активный")
+    date_joined: models.DateTimeField = models.DateTimeField(default=timezone.now, verbose_name="Дата регистрации")
 
     objects: UserManager = UserManager()
 
@@ -98,7 +98,7 @@ class AuthenticationCode(models.Model):
     Одноразовый 4-значный код подтверждения для номера телефона.
     """
     phone: models.CharField = models.CharField(max_length=32, db_index=True, verbose_name="Номер телефона")
-    code: models.CharField =  models.CharField(max_length=4, verbose_name="Код активации")
+    code: models.CharField = models.CharField(max_length=4, verbose_name="Код активации")
     created_at: models.DateTimeField = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     used_at: models.DateTimeField = models.DateTimeField(blank=True, null=True, verbose_name="Дата использования")
 

@@ -8,9 +8,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RequestCodeSerializer, VerifyCodeSerializer, ProfileSerializer, ActivateInviteSerializer
+from .serializers import (ActivateInviteSerializer, ProfileSerializer,
+                          RequestCodeSerializer, VerifyCodeSerializer)
 from .services import PhoneFormatError, SmsProviderUnavailableError
-from .utils import cache_delete, profile_cache_key, cache_get, cache_set
+from .utils import cache_delete, cache_get, cache_set, profile_cache_key
 
 
 class RequestCodeView(APIView):
@@ -18,9 +19,10 @@ class RequestCodeView(APIView):
     Контроллер запроса 4-значного кода авторизации для телефонного номера.
     """
     permission_classes = [permissions.AllowAny]
+    serializer_class = RequestCodeSerializer
 
     def post(self, request: Request) -> Response:
-        serializer: RequestCodeSerializer = RequestCodeSerializer(data=request.data)
+        serializer: RequestCodeSerializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
@@ -43,9 +45,10 @@ class VerifyCodeView(APIView):
     Контроллер проверки кода авторизации и выдачи JWT-токена.
     """
     permission_classes = [permissions.AllowAny]
+    serializer_class = VerifyCodeSerializer
 
     def post(self, request: Request) -> Response:
-        serializer: VerifyCodeSerializer = VerifyCodeSerializer(data=request.data)
+        serializer: VerifyCodeSerializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
 
@@ -67,6 +70,8 @@ class ProfileView(APIView):
     """
     Контроллер получения данных профиля текущего пользователя.
     """
+    serializer_class = ProfileSerializer
+
     def get(self, request: Request) -> Response:
         user_id: int = int(request.user.id)
         key: str = profile_cache_key(user_id)
@@ -74,7 +79,7 @@ class ProfileView(APIView):
         if isinstance(cached, dict):
             return Response(cached, status=status.HTTP_200_OK)
 
-        data: dict[str, Any] = ProfileSerializer(request.user).data
+        data: dict[str, Any] = self.serializer_class(request.user).data
         cache_set(key, data, timeout=60)
         return Response(data, status=status.HTTP_200_OK)
 
@@ -83,8 +88,13 @@ class ActivateInviteView(APIView):
     """
     Контроллер активации одного пригласительного кода для текущего пользователя.
     """
+    serializer_class = ActivateInviteSerializer
+
     def post(self, request: Request) -> Response:
-        serializer: ActivateInviteSerializer = ActivateInviteSerializer(data=request.data, context={"request": request})
+        serializer: ActivateInviteSerializer = self.serializer_class(
+            data=request.data,
+            context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
 

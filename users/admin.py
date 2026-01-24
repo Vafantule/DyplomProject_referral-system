@@ -6,7 +6,7 @@ from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.core.exceptions import ValidationError
 
-from .models import User, AuthenticationCode
+from .models import AuthenticationCode, User
 
 
 class UserCreationForm(forms.ModelForm):

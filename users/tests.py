@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
-from django.test import TestCase, override_settings, Client
+from unittest.mock import MagicMock, patch
+
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from .models import AuthenticationCode, User
-from .services import request_auth_code, PhoneFormatError, verify_authentication_code
+from .services import (PhoneFormatError, request_auth_code,
+                       verify_authentication_code)
+from .sms_aero import SmsAeroClient, SmsAeroResponse
+from .tasks import cleanup_authentication_codes, smsaero_healthcheck
 
 
 @override_settings(
@@ -14,7 +20,13 @@ from .services import request_auth_code, PhoneFormatError, verify_authentication
     SMSAERO_STRICT_MODE=False,
     DEBUG=True,
     RETURN_DEBUG_AUTH_CODE=True,
-    AUTH_CODE_TTL_SECONDS=300
+    AUTH_CODE_TTL_SECONDS=300,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
 )
 class UsersApiTests(TestCase):
     """
@@ -172,6 +184,12 @@ class UsersApiTests(TestCase):
     SMSAERO_USE_REAL_SENDING=False,
     SMSAERO_DEV_MODE=True,
     SMSAERO_STRICT_MODE=False,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
 )
 class UsersServicesTests(TestCase):
     """
@@ -230,3 +248,243 @@ class UsersServicesTests(TestCase):
             created_at=timezone.now() - timezone.timedelta(seconds=5))
         with self.assertRaisesMessage(ValueError, "Код активации истек"):
             verify_authentication_code(phone=phone, code="9876")
+
+
+@override_settings(
+    AUTH_CODE_TTL_SECONDS=60,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "test-cache",
+        }
+    },
+)
+class UsersTasksTests(TestCase):
+    """
+    Юнит-тесты задач Celery.
+    """
+    def test_cleanup_authentication_codes_deletes_used_and_expired(self) -> None:
+        """
+        cleanup_authentication_codes удаляет просроченные записи.
+        """
+        now = timezone.now()
+        AuthenticationCode.objects.create(
+            phone="89999999501",
+            code="2222",
+            used_at=now
+        )
+        expired = AuthenticationCode.objects.create(
+            phone="89999999401",
+            code="3333",
+            used_at=None
+        )
+        AuthenticationCode.objects.filter(pk=expired.pk).update(
+            created_at=now - timedelta(seconds=3600)
+        )
+        AuthenticationCode.objects.create(
+            phone="89999999301",
+            code="4444",
+            used_at=None
+        )
+        result: dict[str, Any] = cleanup_authentication_codes.run()
+        self.assertEqual(result["deleted_used"], 1)
+        self.assertEqual(result["deleted_expired"], 1)
+
+        remaining = list(AuthenticationCode.objects.values_list("phone", flat=True))
+        self.assertEqual(remaining, ["89999999301"])
+
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=False)
+    def test_smsaero_healthcheck_skipped_when_disabled(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать skipped=True, если SMSAERO_HEALTHCHECK_ENABLED=False.
+        """
+        with patch("users.tasks.cache_set") as cache_set_mock:
+            result: dict[str, Any] = smsaero_healthcheck.run()
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["skipped"])
+        self.assertIn("reason", result)
+
+        cache_set_mock.assert_called()
+
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=True)
+    def test_smsaero_healthcheck_success(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать ok=True при успешном auth_check().
+        """
+        fake_response: MagicMock = MagicMock()
+        fake_response.success = True
+        fake_response.message = "OK"
+        fake_response.data = {"balance": 50}
+
+        with patch("users.tasks.SmsAeroClient") as client_cls_mock:
+            client_instance = client_cls_mock.return_value
+            client_instance.auth_check.return_value = fake_response
+
+            with patch("users.tasks.cache_set") as cache_set_mock:
+                result: dict[str, Any] = smsaero_healthcheck.run()
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["provider"], "smsaero")
+        self.assertTrue(result["success"])
+        self.assertEqual(result["message"], "OK")
+        self.assertEqual(result["data"], {"balance": 50})
+
+        client_instance.auth_check.assert_called_once()
+        cache_set_mock.assert_called()
+
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=True)
+    def test_smsaero_healthcheck_error(self) -> None:
+        """
+        smsaero_healthcheck должен возвращать ok=False при SmsAeroError.
+        """
+        from .sms_aero import SmsAeroError
+
+        with patch("users.tasks.SmsAeroClient") as client_cls_mock:
+            client_instance = client_cls_mock.return_value
+            client_instance.auth_check.side_effect = SmsAeroError("boop")
+
+            with patch("users.tasks.cache_set") as cache_set_mock:
+                result: dict[str, Any] = smsaero_healthcheck.run()
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["provider"], "smsaero")
+        self.assertIn("error", result)
+        self.assertEqual(result["error"], "boop")
+
+        client_instance.auth_check.assert_called_once()
+        cache_set_mock.assert_called()
+
+
+@override_settings(
+    SMSAERO_BASE_URL="https://example.test/v2",
+    SMSAERO_EMAIL="tests@example.com",
+    SMSAERO_API_KEY="test-key",
+    SMSAERO_SIGN="TEST"
+)
+class SmsAeroClientTests(SimpleTestCase):
+    """
+Ю   нит-тесты клиента SmsAeroClient.
+    """
+    def test__request_success_returns_response_envelope(self) -> None:
+        """
+        _request: при success=True и response.ok=True должен вернуть SmsAeroResponse.
+        """
+        fake_http_response: MagicMock = MagicMock()
+        fake_http_response.ok = True
+        fake_http_response.status_code = 200
+        fake_http_response.text = '{"success": true}'
+        fake_http_response.json.return_value = {
+            "success": True,
+            "data": {"ping": "pong"},
+            "message": "OK"
+        }
+
+        with patch("users.sms_aero.requests.request", return_value=fake_http_response) as request_mock:
+            client: SmsAeroClient = SmsAeroClient()
+            result: SmsAeroResponse = client._request("GET", "/auth", parameters=None)
+
+        request_mock.assert_called_once()
+        self.assertTrue(result.success)
+        self.assertEqual(result.data, {"ping": "pong"})
+        self.assertEqual(result.message, "OK")
+        self.assertIn("success", result.raw_json)
+
+    def test_auth_check_calls__request_with_auth_path(self) -> None:
+        """
+        auth_check: должен вызывать _request с методом GET и путём /auth.
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        expected: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data={"ok": 2},
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": {"ok": 2},
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=expected) as request_method_mock:
+            result: SmsAeroResponse = client.auth_check()
+
+        request_method_mock.assert_called_once_with(method="GET", path="/auth", parameters=None)
+        self.assertEqual(result, expected)
+
+    def test_send_sms_returns_id_when_data_id_dict(self) -> None:
+        """
+        send_sms: если response.data — dict с ключом id, должен вернуть int(id).
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        fake_response: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data={"id": 21},
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": {"id": 21},
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
+            message_id: int = client.send_sms(number="89990000100", text="hello")
+
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/send",
+            parameters={"number": "89990000100", "text": "hello", "sign": "TEST"}
+        )
+        self.assertEqual(message_id, 21)
+
+    def test_sms_status_returns_dict_data(self) -> None:
+        """
+        sms_status: если response.data — dict, должен вернуть этот dict.
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        status_payload: dict[str, Any] = {"id": 77, "status": "delivered"}
+        fake_response: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data=status_payload,
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": status_payload,
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
+            result: dict[str, Any] = client.sms_status(message_id=77)
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/status",
+            parameters={"id": 77},
+        )
+        self.assertEqual(result, status_payload)
+
+    def test_sms_list_returns_data_as_is(self) -> None:
+        """
+        sms_list: должен вернуть response.data “как есть” (тип может быть любым).
+        """
+        client: SmsAeroClient = SmsAeroClient()
+        list_payload: Any = [{"id": 11}, {"id": 22}]
+        fake_response: SmsAeroResponse = SmsAeroResponse(
+            success=True,
+            data=list_payload,
+            message="OK",
+            raw_json={
+                "success": True,
+                "data": list_payload,
+                "message": "OK"
+            }
+        )
+
+        with patch.object(client, "_request", return_value=fake_response) as request_method_mock:
+            result: Any = client.sms_list(page=2)
+        request_method_mock.assert_called_once_with(
+            method="GET",
+            path="/sms/list",
+            parameters={"page": 2},
+        )
+        self.assertEqual(result, list_payload)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -17,6 +18,7 @@ env_filename: str = ENV_FILE_BY_NAME.get(ENV, ".env")
 
 load_dotenv(BASE_DIR / env_filename, override=True)
 load_dotenv(BASE_DIR / ".env", override=False)
+
 
 # Хелперы парсинга env
 def env_str(name: str, default: str = "") -> str:
@@ -52,6 +54,7 @@ def env_bool(name: str, default: bool = False) -> bool:
     """
     value: str = str(os.getenv(name, str(default)))
     return value.strip().lower() in ("1", "true", "yes", "y", "on")
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY: str = env_str("SECRET_KEY", "insecure-dev-key")
@@ -112,16 +115,16 @@ WSGI_APPLICATION: str = "config.wsgi.application"
 DATABASES: dict[str, dict[str, str]] = {
     "default": {
         "ENGINE": "django.db.backends.postgresql_psycopg2",
-        "HOST": os.getenv("DATABASE_HOST", "localhost"),
-        "PORT": os.getenv("DATABASE_PORT", default="5432"),
-        "NAME": os.getenv("DATABASE_NAME"),
-        "USER": os.getenv("DATABASE_USER"),
-        "PASSWORD": os.getenv("DATABASE_PASSWORD"),
+        "HOST": env_str("DATABASE_HOST", "localhost"),
+        "PORT": env_str("DATABASE_PORT", "5432"),
+        "NAME": env_str("DATABASE_NAME", ""),
+        "USER": env_str("DATABASE_USER", ""),
+        "PASSWORD": env_str("DATABASE_PASSWORD", ""),
     }
 }
 
 # Password validation
-AUTH_PASSWORD_VALIDATORS: list[dict[str, str]] = [
+AUTH_PASSWORD_VALIDATORS: list[dict[str, Any]] = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
@@ -142,7 +145,7 @@ STATIC_URL: str = "/static/"
 STATIC_ROOT: str = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS: list[str] = []
 
-MEDIA_URL: str= '/media/'
+MEDIA_URL: str = '/media/'
 MEDIA_ROOT: str = os.path.join(BASE_DIR, "media")
 
 # Default primary key field type

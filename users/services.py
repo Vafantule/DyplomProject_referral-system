@@ -8,9 +8,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .models import User, AuthenticationCode
+from .models import AuthenticationCode, User
 from .sms_aero import SmsAeroClient, SmsAeroError
-from .utils import generate_invite_code
 
 
 @dataclass(frozen=True)
@@ -22,10 +21,12 @@ class RequestCodeResult:
     code: str
     normalized_phone: str
 
+
 class PhoneFormatError(ValueError):
     """
     Ошибка формата номера телефона недействительного для отправки SMS.
     """
+
 
 class SmsProviderUnavailableError(RuntimeError):
     """
@@ -44,7 +45,7 @@ def normalize_phone_for_smsaero(phone: str) -> str:
     return cleaned
 
 
-def validate_phone_for_smsaero(phone:str) -> str:
+def validate_phone_for_smsaero(phone: str) -> str:
     """
     Проверка номера телефона и возврат нормализованного номера, подходящего для SMS Aero.
     """

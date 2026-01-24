@@ -1,11 +1,11 @@
 from typing import Any
 
 from django.conf import settings
-
 from rest_framework import serializers
 
 from .models import User
-from .services import request_auth_code, verify_authentication_code, activate_invite_code
+from .services import (activate_invite_code, request_auth_code,
+                       verify_authentication_code)
 
 
 class RequestCodeSerializer(serializers.Serializer):
@@ -69,7 +69,6 @@ class ProfileSerializer(serializers.ModelSerializer):
             return None
         return custom_object.activated_invite.invite_code
 
-
     def get_referrals(self, custom_object: User) -> list[str]:
         """
         Возвращает список телефонов пользователей,
@@ -91,7 +90,6 @@ class ActivateInviteSerializer(serializers.Serializer):
         if not attributes.get("invite_code"):
             raise serializers.ValidationError({"invite_code": "Пригласительный код обязателен."})
         return attributes
-
 
     def create(self, validated_data: dict[str, Any]) -> User:
         """

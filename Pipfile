@@ -30,8 +30,12 @@ requests = "*"
 drf-spectacular = "*"
 pytest-django = "*"
 pytest = "*"
+gunicorn = "*"
+exceptiongroup = "*"
 
 [dev-packages]
+mypy = "*"
+types-requests = "*"
 
 [requires]
 python_version = "3.13"

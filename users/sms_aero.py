@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,7 +36,6 @@ class SmsAeroClient:
         self.user: str = settings.SMSAERO_EMAIL
         self.api_key: str = settings.SMSAERO_API_KEY
         self.sign: str = settings.SMSAERO_SIGN
-
 
     def _request(self, method: str, path: str, parameters: dict[str, Any] | None = None) -> SmsAeroResponse:
         """
@@ -80,7 +80,7 @@ class SmsAeroClient:
         Отправка одного SMS-сообщения через /sms/send и
         получение идентификатора сообщения от провайдера.
         """
-        parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sigh}
+        parameters: dict[str, Any] = {"number": number, "text": text, "sign": self.sign}
 
         # Тестовый запрос для проверки работы.
         # response: SmsAeroResponse = self._request(method="GET", path="/sms/testsend", parameters=parameters)
@@ -118,7 +118,7 @@ class SmsAeroClient:
         """
         response: SmsAeroResponse = self._request(method="GET", path="/sms/status", parameters={"id": message_id})
 
-        if not  isinstance(response.data, dict):
+        if not isinstance(response.data, dict):
             raise SmsAeroError(f"Неожиданные данные для sms_status: {response.data}")
         return response.data
 

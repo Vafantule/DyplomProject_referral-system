@@ -1,7 +1,8 @@
 from django.urls import path
 
 from .apps import UsersConfig
-from .views import RequestCodeView, VerifyCodeView, ProfileView, ActivateInviteView
+from .views import (ActivateInviteView, ProfileView, RequestCodeView,
+                    VerifyCodeView)
 
 app_name = UsersConfig.name
 
