@@ -205,10 +205,17 @@ jobs:
             
             echo "APP_IMAGE=${APP_IMAGE}" > .deploy.env
             chmod 600 .deploy.env
-
-            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env pull
+            
+            echo "APP_IMAGE is: ${APP_IMAGE}"
+            cat .deploy.env
+            
+            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env config | sed -n '1,220p'
+            APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env pull web celery celery-beat
+            
+            docker compose build nginx
+            
             APP_IMAGE="${APP_IMAGE}" docker compose --env-file .deploy.env up -d
-
+            
             sleep 5
             docker compose ps
             
