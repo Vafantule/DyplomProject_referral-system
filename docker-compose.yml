@@ -19,7 +19,6 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    env_file: .env
     volumes:
       - redis_data:/data
     ports:
@@ -32,9 +31,7 @@ services:
       retries: 20
 
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-referral-system:local}
     env_file: .env
     environment:
       ENV: ${ENV:-dev}
@@ -62,7 +59,8 @@ services:
       - media_data:/app/media
     command: >
       sh -c "
-      python manage.py migrate &&
+      python manage.py migrate --noinput &&
+      python manage.py migrate django_celery_beat --noinput &&
       python manage.py collectstatic --noinput &&
       gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 60
       "
@@ -74,9 +72,8 @@ services:
       retries: 15
 
   celery:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-referral-system:local}
+    env_file: .env
     environment:
       ENV: ${ENV:-dev}
       DEBUG: ${DEBUG:-False}
@@ -105,9 +102,8 @@ services:
       retries: 10
 
   celery-beat:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-referral-system:local}
+    env_file: .env
     environment:
       ENV: ${ENV:-dev}
       DEBUG: ${DEBUG:-False}
@@ -127,7 +123,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: celery -A config.celery:app beat -l info
+    command: celery -A config.celery:app beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "ps aux | grep -q '[c]elery beat'"]
@@ -138,7 +134,7 @@ services:
   nginx:
     build:
       context: ./nginx
-    image: nginx:1.29-alpine
+    image: ${NGINX_IMAGE:-referral-system-nginx:latest}
     ports:
       - "80:80"
     volumes:
