@@ -306,6 +306,7 @@ class UsersTasksTests(TestCase):
 
         cache_set_mock.assert_called()
 
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=True)
     def test_smsaero_healthcheck_success(self) -> None:
         """
         smsaero_healthcheck должен возвращать ok=True при успешном auth_check().
@@ -331,6 +332,7 @@ class UsersTasksTests(TestCase):
         client_instance.auth_check.assert_called_once()
         cache_set_mock.assert_called()
 
+    @override_settings(SMSAERO_HEALTHCHECK_ENABLED=True)
     def test_smsaero_healthcheck_error(self) -> None:
         """
         smsaero_healthcheck должен возвращать ok=False при SmsAeroError.
